@@ -1,0 +1,13 @@
+# Bad data by mutation: born valid, then someone tries to rot it.
+
+shape Order {
+  item: text
+  price: cents
+  qty: count where qty > 0
+}
+
+let o = Order { item: "Mug", price: 1200, qty: 1 }
+print "order born valid, qty " + o.qty
+print "now trying to set qty to 0 — the shape's where rule forbids it..."
+o.qty = 0
+print "this line never prints — the rot was refused"

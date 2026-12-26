@@ -1,0 +1,5 @@
+grant money
+budget money 100
+pay(60, "a")
+pay(41, "b")
+print "unreached"

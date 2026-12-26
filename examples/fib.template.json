@@ -1,0 +1,25 @@
+{
+ "kind": "ola-template",
+ "version": 1,
+ "key": "02b27394c0d05e613ce5c8c74d851b421fa8269f7271ba58d299a571b4c98751",
+ "order": [
+  "5803a8225eb38465",
+  "59a6aa0e8a62271d",
+  "4755367e6874bb53",
+  "b3a8438008eab331",
+  "f24df877b8e77f0d",
+  "220cbd56eaed9ad7",
+  "b6194bce3da73882",
+  "d1780e0b66139af8",
+  "0eb0dd5ffbbe4e24",
+  "605f218561da20f5",
+  "6eade39fb8b5a031",
+  "15edd7fbaf4482ea",
+  "e4b844f459e021ec",
+  "29e77085e7f5e16b"
+ ],
+ "source_sha256": "66ecb01a98b452751170a80d1d5f21f9f976a9331a53a604b22ac702975dc645",
+ "signature": "203a7530c2b26ebabc168cfaa207474888186a2289afda2372335e6afefb8ecdd68aa4b467927e09b1691efc98b2f895a78859a81430452545f4d99f84760705",
+ "author": "ola:784133a1c12787a9",
+ "one_use": false
+}

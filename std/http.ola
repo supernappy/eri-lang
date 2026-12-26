@@ -1,0 +1,138 @@
+# std/http — HTTP client ergonomics over the http_fetch power.
+# Born in the v2.2 breadth growth (Eri improvements item 6).
+#
+# http_fetch (grant net, in the importing program — a module
+# holds no grants and asks for none) already returns the honest
+# fact record {url, ok, status, ms, error, body, json, headers}
+# and never raises for a server's answer. What it does not give
+# is the everyday shape of API work: a GET in one word, a POST
+# with headers in one word, JSON out and JSON in without the
+# caller re-writing the options record every time. Those
+# wrappers are this module — wrappers ONLY: no new power, no
+# hidden retry, no status ever swallowed. Every wrapper returns
+# http_fetch's fact record untouched, except the *_json pair,
+# which return {status, ok, error, value} with value the parsed
+# body (http_fetch's own json field — nothing when the body was
+# not JSON).
+#
+# PROOF STATE, NAMED: the fetch wrappers are proven by
+# construction and by the checker — this module checks clean,
+# and a program holding grant net checks clean calling them.
+# They are NOT exercised against a live server in the module
+# examples, because a module's examples run at import in every
+# context (checker included) and a library must never reach for
+# the network to prove itself. The pure helpers below
+# (encode_component, build_query) carry ordinary in-module
+# examples, proven like the rest of the shelf.
+
+import "std/json"
+import "std/records"
+
+fn get(url) {
+  return http_fetch("GET", url)
+}
+
+fn get_with(url, headers) {
+  return http_fetch("GET", url, {headers: headers})
+}
+
+fn post(url, body, headers) {
+  return http_fetch("POST", url, {body: body, headers: headers})
+}
+
+fn post_json(url, value) {
+  return http_fetch("POST", url, {json: value})
+}
+
+fn send_json(method, url, value) {
+  return http_fetch(method, url, {json: value})
+}
+
+fn get_json(url) {
+  let r = http_fetch("GET", url)
+  return {status: r.status, ok: r.ok, error: r.error, value: r.json}
+}
+
+fn post_json_for(url, value) {
+  let r = http_fetch("POST", url, {json: value})
+  return {status: r.status, ok: r.ok, error: r.error, value: r.json}
+}
+
+# ---------- pure helpers (the proven half) ----------
+
+let _HEXU = "0123456789ABCDEF"
+let _PRINTABLE = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+fn _fail(msg)
+  requires false
+{
+  return msg
+}
+
+fn _is_unreserved(c) {
+  return (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "-" or c == "_" or c == "." or c == "~"
+}
+
+fn _code_of(c) {
+  let i = 0
+  while i < len(_PRINTABLE) {
+    if _PRINTABLE[i] == c {
+      return i + 32
+    }
+    i = i + 1
+  }
+  return _fail("encode_component: a character outside printable ASCII has no percent-encoding here")
+}
+
+fn _hex_digit(n) {
+  # loop-picked: a quotient is a float-typed number, and a
+  # float is not an int-typed index (std/time's standing note)
+  let i = 0
+  while i < len(_HEXU) {
+    if i == n {
+      return _HEXU[i]
+    }
+    i = i + 1
+  }
+  return "0"
+}
+
+fn encode_component(s) {
+  let out = ""
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    if _is_unreserved(c) {
+      out = out + c
+    } else {
+      let code = _code_of(c)
+      out = out + "%" + _hex_digit((code - (code % 16)) / 16) + _hex_digit(code % 16)
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn build_query(params) {
+  let sorted = records.keys_sorted(params)
+  let out = ""
+  let first = true
+  for k in sorted {
+    if not first {
+      out = out + "&"
+    }
+    first = false
+    out = out + encode_component(k) + "=" + encode_component("" + params[k])
+  }
+  return out
+}
+
+example "http pure helpers" {
+  check encode_component("abc-_.~") == "abc-_.~"
+  check encode_component("a b&c") == "a%20b%26c"
+  check encode_component("x/y?z") == "x%2Fy%3Fz"
+  check encode_component("") == ""
+  check build_query({b: "x y", a: 1}) == "a=1&b=x%20y"
+  check build_query({}) == ""
+  check build_query({q: "a&b"}) == "q=a%26b"
+}

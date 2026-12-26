@@ -1,0 +1,4 @@
+grant money
+budget money 100
+pay(40, "bakery")
+print "paid"

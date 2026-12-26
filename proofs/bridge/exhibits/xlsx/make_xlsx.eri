@@ -1,0 +1,10 @@
+grant bridge
+budget bridge 5
+bridge root "."
+bridge engine "xlsx" "xlsx_engine.py"
+let r = bridge_run("xlsx", ["input.csv", "out.xlsx"], ["input.csv"], ["out.xlsx"])
+print r.exit
+print r.ok
+print r.engine_sha256
+print r.outputs
+check r.exit == 0

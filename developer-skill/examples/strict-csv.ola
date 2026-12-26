@@ -1,0 +1,8 @@
+import "std/csv"
+let rows = csv.parse("name,price\nbread,350\ncake,480")
+print "rows=" + len(rows)
+print rows[0].name + " " + rows[0].price
+let bad = csv.try_parse("a,a\n1,2")
+print "duphdr ok=" + bad.ok + " err=" + bad.error
+let junk = csv.try_parse("a,b\n\"10\"999,2")
+print "junk ok=" + junk.ok + " err=" + junk.error

@@ -1,0 +1,4 @@
+grant money
+pay(1000000000000000000000.0, "bakery")
+pay(0.00001, "bakery")
+print "sealed"

@@ -1,0 +1,25 @@
+Eri (ẹ̀rí — "testimony")
+A programming language for the AI era: grants, vows, and
+sealed receipt testimony in every program. Formerly named
+Ola; renamed 2026-12-21. New identities mint under `eri:`
+and new source files use `.eri` from 2026-12-24; sealed
+history keeps its historical `ola:` prefixes and `.ola`
+names forever — it is hash-sealed and is never rewritten.
+
+Copyright 2026 Olawale Solagbade
+
+Licensing, per the owner's selection of option (b),
+2026-12-24:
+- The core (language, engines, checker, standard library)
+  is licensed under the Apache License 2.0 — see LICENSE.
+- The receipt verifier and the published receipt-format
+  draft (standard/) are carved out under the MIT License —
+  see standard/LICENSE.
+- The testimony layer as a hosted service is commercial —
+  see LICENSE-COMMERCIAL.md and the path-by-path assignment
+  and open boundary items in LICENSE-MAP.md.
+
+The `eri-lang` name was claimed on PyPI and npm with the
+2.8.0 artifacts on 2026-12-25. The project was announced on 2026-12-25. This
+distribution, 2.9.0, is Eri 2.9 — a language release;
+the language version is 2.9.

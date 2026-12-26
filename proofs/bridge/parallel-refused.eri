@@ -1,0 +1,9 @@
+grant bridge
+budget bridge 5
+bridge root "."
+bridge engine "parity" "parity_engine.py"
+let rs = parallel {
+  branch { return bridge_run("parity", ["out.txt"], [], ["out.txt"]) }
+  branch { return 1 }
+}
+print rs

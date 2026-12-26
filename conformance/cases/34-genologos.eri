@@ -1,0 +1,6 @@
+grant files identity
+let src = "print 1"
+write_file("prog.ola", src)
+let parts = scatter("prog.ola")
+let back = assemble(parts.fragments, parts.template)
+print "chars=" + len(back)

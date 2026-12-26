@@ -1,0 +1,7 @@
+let xs = [3, 1, 2]
+push(xs, 4)
+print len(xs)
+print xs[0] + xs[3]
+let r = {name: "Ada", qty: 3}
+print r.name + ":" + r.qty
+print keys(r)

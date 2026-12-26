@@ -1,0 +1,11 @@
+# The commit: same checkout, no budget breach — the block lands whole.
+
+grant money files
+budget money 200
+
+atomic {
+  pay(131, "Juniper & Rye")
+  write_file("examples/checkout-note.txt", "order placed: 131")
+}
+
+print "checkout committed — payment and note both stand"

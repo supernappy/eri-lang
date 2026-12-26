@@ -1,0 +1,18 @@
+# Stranger — a program on another machine (the bakery's identity,
+# fresh empty commons and ledger). It starts knowing nothing,
+# syncs over an untrusted road, and rebuilds the world from
+# testimony alone.
+
+grant net
+
+print "before sync — claims I can hear: " + len(read_claims())
+print "before sync — my provable balance: " + balance()
+
+let r = sync("http://127.0.0.1:8791")
+print "sync — sent " + r.sent + ", received " + r.received + ", rejected " + r.rejected
+
+for c in read_claims() {
+  print "now I hear, verified: '" + c.text + "' — by " + c.by
+}
+print "after sync — my provable balance: " + balance()
+print "and the main program's balance, checked from here: " + balance_of("64552bc210fd763ab41fce2a6ca9cb900b1248284c9def7a7f2f99f9f91fbded")

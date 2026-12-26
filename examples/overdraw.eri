@@ -1,0 +1,10 @@
+# Overdraw — trying to pay what the records don't prove you have.
+
+grant money identity
+
+let bakery = "29397d399155423be3acc47049be4db10a1eb28d73267295b5ed2bfd0c3e28ca"
+
+print "my provable balance: " + balance()
+print "now trying to send 99,999 I do not have..."
+transfer(bakery, 99999, "a fortune I do not hold")
+print "this line never prints — the ledger refused"

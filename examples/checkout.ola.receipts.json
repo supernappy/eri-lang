@@ -1,0 +1,31 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "power",
+  "detail": "pay 131 to Juniper & Rye",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "d2e647530182b1609020ad21434a9e258875e082952f7d002ff8d3b656d713f1"
+ },
+ {
+  "i": 2,
+  "kind": "power",
+  "detail": "write_file examples/checkout-note.txt (17 chars)",
+  "prev": "d2e647530182b1609020ad21434a9e258875e082952f7d002ff8d3b656d713f1",
+  "hash": "9abcb0e6738787d18c4e939e5ac394da81a3ec8cd745eea35c92d206bf6836df",
+  "data": "order placed: 131"
+ },
+ {
+  "i": 3,
+  "kind": "atomic",
+  "detail": "rolled back \u2014 every effect in the block was undone",
+  "prev": "9abcb0e6738787d18c4e939e5ac394da81a3ec8cd745eea35c92d206bf6836df",
+  "hash": "6a803d3c457e54e6b76f6d027bf4e82926ed63eb7370e65e5a9412ec144bba1d"
+ }
+]

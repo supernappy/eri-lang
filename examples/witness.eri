@@ -1,0 +1,12 @@
+# A second program, with its own identity, reading the commons
+# and lending its voice to a claim it did not write.
+
+grant identity
+
+let heard = read_claims()
+for h in heard {
+  let v = endorse(h.id, "saw it happen")
+  print "endorsed " + h.id + " as " + v.by
+  let t = trust(h.id)
+  print "standing now: " + t.standing
+}

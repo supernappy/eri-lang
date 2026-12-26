@@ -1,0 +1,661 @@
+{
+ "summary": {
+  "agrees": 50,
+  "refuses_by_name": 0,
+  "diverges": 0
+ },
+ "total": 50,
+ "native": [
+  {
+   "case": "01-core-arith",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "14\n2\nn=42\n3.5",
+   "fault": null,
+   "head": "86de4f7f29c97226fe55280d88b130784c69e3c83edb29b4c08a5390f89a0651",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "02-control",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "10\n10\n20\n30\nten",
+   "fault": null,
+   "head": "093dd04965c1d12962717f044c725e6a2ee3e7c712be0c048137f9cb905d8fc8",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "03-fn-recursion",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "55",
+   "fault": null,
+   "head": "3cfc2f77b91edc7becf9921795bf88c8d3a256669bca168595628f8665d2919f",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "04-lists-records",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "4\n7\nAda:3\n[name, qty]",
+   "fault": null,
+   "head": "0795c1935f132a0629cfb2151f05e82f7b83a68e3d42dec13904dcdbb88b2075",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "05-text",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "OLAola\ntrue\na-b-c\nnumber/text/list",
+   "fault": null,
+   "head": "58b1275d6743a3b5784929630c4e53b11b148e6d3f6659e59747a1ed51654e90",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "06-vow-ok",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "42",
+   "fault": null,
+   "head": "3cbc823b0f9e0703b0e9ea78d3ea0698c2257d7e8581bf98f9e30638e1c35aed",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "07-vow-requires",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "VOW BROKEN",
+   "head": "4d35d161a0f65c7aafe4bf0ddb117d52f9ea7d0a30e3fcf514f98fa11469e974",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "08-vow-ensures",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "VOW BROKEN",
+   "head": "7250a51b19134815b7325528334bece49cd5de576e315b66b290a034086bd0c7",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "09-grant-missing",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "CAPABILITY DENIED",
+   "head": "50c4d30d01218f604f60aea68b6e227488635d934d87a25eabf9f19bef51371f",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "10-pay-ok",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "paid",
+   "fault": null,
+   "head": "e88f8221c2e4c1be1f0f1e7decc4a525355133aa8a90cf707be6feed954d60fb",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "11-budget-exceeded",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "BUDGET EXCEEDED",
+   "head": "58fbcbc998cf3220cea8e6bbb80f105f959a6787039bac9ab8ac86d57d7c2c31",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "12-pay-negative",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "PAY REFUSED",
+   "head": "6f5bdec154b7d841f3d426abb9d8d4703c4e56069d6501378a422fb270c396c8",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "13-atomic-rollback",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "VOW BROKEN",
+   "head": "e35d985d37ff4566c47f1b26a2899507e328eabd595ff30b0dcbf79b65b68de3",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "14-shape-ok",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "Loaf:500x2\nqty=3",
+   "fault": null,
+   "head": "1988d63c041cb645102a7e8ed8164060c9ba9573429e23c062c0973b85da3953",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "15-shape-birth",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "SHAPE BROKEN",
+   "head": "fc5c735c93dc8e0b86179626894dae17d2ad1e182b0d37ea0147479af6bfabd9",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "16-shape-mutation",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "SHAPE BROKEN",
+   "head": "1dcedfbcb0f9b46bbe48070fb51e444094902740679d787e026d613d410daa92",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "17-example-pass",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "5",
+   "fault": null,
+   "head": "c6385ff9bfcac7f08ff5def31740e374150666cbf39532c3a29bf6e99469da7d",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "18-checker-undefined",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": null,
+   "head": "4ac9a75a0dfd20a31d9e4c6b3334399151e2db634d2d797655d47e62a5867787",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "19-tensor-basic",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "sum=10\nshape=[2, 2]\ntensor [2, 2] [[1, 3], [2, 4]]\ndot=11",
+   "fault": null,
+   "head": "2d2ea4c7b72ab093918c3f4b1b744d3d26b40ff90445598f4e376940833c4b4b",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "20-tensor-runtime-fault",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": null,
+   "head": "e5bc9a5ab4bb2e71f9a21eac30bd2eee1899c4af510c7f63ad1a86433f39cb28",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "21-tensor-checker-fault",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": null,
+   "head": "f82e3e855492740f5c66e73ea0af1b4fa1964d00c31077a12cdb73466d390430",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "22-ml-ops",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "tensor [3] [0, 0, 2]\nmse=tensor [1] [0]\ntensor [2] [0.5, 0.5]",
+   "fault": null,
+   "head": "8a99902cd9ab9ff17a29b692bc01048119032dbafb5ad03cd1543c1a268362ad",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "23-autograd",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "[tensor [1] [6]]",
+   "fault": null,
+   "head": "e254eeb96c0498c13c3a5e4c3c00b9f83fc0a36fb987fcd9ac1d8c3b0e3a7805",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "24-lazy",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "not yet\n50\n50",
+   "fault": null,
+   "head": "b4efa0cc6c6b83c0fb32d23abb354111a93c7f0387c9c84089bc8ddc612d41b2",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "25-lazy-loop",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "LAZY LOOP",
+   "head": "6eddad112b7cf35009fce33cbefdf5cc1e6270a9ca7313d4e9b36b822254cada",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "26-retain",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "done",
+   "fault": null,
+   "head": "cd8d4f5b68414c21a911c3611b389cb11dc82acf8ec0b786cf9a7ca2494f7b5e",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "27-retain-broken",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "RETAIN BROKEN",
+   "head": "0572d777590e45c016cd598579a118917fcf961189a9c5e5569c5bc09877fea1",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "28-identity",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "keylen=64\nfp=eri:78440fc167739e3b\nverify=true\nverify-bad=false",
+   "fault": null,
+   "head": "a089f9e46e0efd65ca3ad35847ba13577c23b92964e4313c5a18b16a0b85ae49",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "29-commons",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "claims=1\nthe bread is fresh",
+   "fault": null,
+   "head": "0b2fec141f8c1c7601d3e407cd29da3689253309dd042e0eb3227b98df7c5d66",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "30-money-ledger",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "bal=100\nbal2=100",
+   "fault": null,
+   "head": "b1041720806a52c90cbe681b02a25bb0156d859202c049dc389abcecbf4b27cf",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "31-transfer-negative",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "TRANSFER REFUSED",
+   "head": "6af8b61f9a22791abf4cb44b0152d3b0b68c0a182c7d202388d8417be9dc800c",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "32-deal-self-refusal",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "DEAL REFUSED",
+   "head": "24861e9bb7187bd497c476983e3d788c4b45d49996295ea2b42f931fefec7176",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "33-discovery",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "listed=Bread Co\nfound=1\ndir=1",
+   "fault": null,
+   "head": "ccfcd2c6f83298f843d2b2930f1da3843c70cf2e9722a0bf6a36d3f4f4d1a93e",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "34-genologos",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "chars=7",
+   "fault": null,
+   "head": "14b38a68e6e363354dbdf6e20ec776ac1e9c64b6a1bc101986992bf34a9fb7dc",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "35-stdlib-import",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "10\nOLA!",
+   "fault": null,
+   "head": "e534ee838c3b19d6e92a65ecefcb8bfc6a8bb726d8c15e58f7fe5e6667c357fd",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "36-div-zero",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "ARITHMETIC FAULT",
+   "head": "22bb6137a00e23c14cea120cd0c3cd56cd5cc3b4f42836a7cb86fd9cf8e964ed",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "37-serve-compile",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": -99,
+   "stdout": "",
+   "fault": null,
+   "head": "597542882bf662970c625c445fbc56bf091c2426034d4c5ba062cd90d2c0ae6d",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "38-channel-compile",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "CHANNEL REFUSED",
+   "head": "b91d6bfb33270f30069af9b130dd0e7d58bae12f81341205959eade5b5900c37",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "39-float-format",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "1e-07\n0.3333333333333333",
+   "fault": null,
+   "head": "ce45f494504f29734f78b8c542229c142a5501eaca6cb560ab55a30457ce66e1",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "40-halt",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "unreached",
+   "fault": null,
+   "head": "c7c093a5250114d94d7cbfa66a75e3b5dbb022020281fd84354819c58aefef69",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "41-syntax-error",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": -98,
+   "stdout": "",
+   "fault": "COMPILE REFUSED",
+   "head": null,
+   "compile_error": "erin: REFUSED: line 1: unexpected token '\\n'",
+   "class": "agrees",
+   "class_note": "conforming pre-run refusal (D-syntax: both backends refuse pre-run; wording is host-shaped)"
+  },
+  {
+   "case": "42-files",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "hello files",
+   "fault": null,
+   "head": "a2f4751862b12b13c3c552cd93be1987fae0b190306012ffe12a7a54c023d8a7",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "43-httpfetch-nogrant",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "CAPABILITY DENIED",
+   "head": "aa7dc0f6f4370b70398acbce7aec591e34e7f2ca679e844de6b1e616ae375e5a",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "44-float-threshold-high",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "9999999999999998\n10000000000000000\n10000000000000002\n1234567890123456.5\n12345678901234568\n100000000000000000000\n1000000000000000000000\n10000000000000000000000\n1000000000000000000000\n-10000000000000000\n-1000000000000000000000\nbig=1000000000000000000000\n[1000000000000000000000, 9999999999999998]",
+   "fault": null,
+   "head": "ab0105a6ae3c4e8e2e0672306d46d573e20d81a38e689a579b8955dc3002356a",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "45-float-threshold-small",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "0.0001\n0.000123456\n0.0005\n9e-05\n1e-05\n1e-06\n9.9999e-05\n-1e-05\n-0.0005\nsmall=1e-05\n1e-05-0.0001\n[1e-05, 0.0001, 2.5]",
+   "fault": null,
+   "head": "05ae8650a9f919bd1349bd6a8daf55d9a702c1d695d54de16747eec6251792fb",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "46-float-receipt-detail",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "sealed",
+   "fault": null,
+   "head": "8795bf10d863de7036a1b83f3891920a34d4bb3dd9221b3cf31f0c4c1d53bed1",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "47-parallel-sums",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 0,
+   "stdout": "first done\nsecond done\nthird done\n[10, 18, 17]\n45",
+   "fault": null,
+   "head": "dbac282fece0af3d20b9f457661bc2e981b5583d174626900a437bb0b7779aac",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "48-parallel-budget-partition",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "BUDGET EXCEEDED",
+   "head": "54d47c9180c83b789e9a83b513f1147b519f4257057c3267ddb63d1c3ca718b6",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "49-parallel-branch-fault",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "one",
+   "fault": "ARITHMETIC FAULT",
+   "head": "2383fab81a7e8273dc540c3bbc86481baa1c06e78645ea012bd4804f9b1f9f1f",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  },
+  {
+   "case": "50-parallel-nondet-refusal",
+   "check_ok": false,
+   "check_faults": [
+    "io"
+   ],
+   "rc": 1,
+   "stdout": "",
+   "fault": "PARALLEL REFUSED",
+   "head": "c0a9adb9d97d6c026dc210a80e675ac76aeb61179b4541c67d8dd2c132e4051a",
+   "class": "agrees",
+   "class_note": "rc/stdout/fault/head all match expected"
+  }
+ ]
+}

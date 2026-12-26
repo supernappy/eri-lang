@@ -1,0 +1,2 @@
+fn triple(n) { return n * 3 }
+example "triple triples" { check triple(2) == 7 }

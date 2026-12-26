@@ -1,0 +1,700 @@
+{
+  "assumption_kinds": [
+    "custody",
+    "declared-value",
+    "out-of-band-trust",
+    "producer-behavior",
+    "record-integrity",
+    "profile-convention"
+  ],
+  "envelope_required": [
+    "vbd",
+    "result_type",
+    "subject",
+    "verdict",
+    "issued_at",
+    "demonstrated",
+    "assumed",
+    "excluded",
+    "unknown",
+    "coverage",
+    "profile"
+  ],
+  "profile_name": "vbd",
+  "profile_version": "0.1-review",
+  "types": {
+    "audit-result": {
+      "assumption_kinds_required": [
+        "record-integrity"
+      ],
+      "check_na_conditions": {},
+      "checks": [
+        "full-chain-verify",
+        "hold-evaluation"
+      ],
+      "coverage_fields": {
+        "audit_id": "auditid",
+        "audited_through": "int",
+        "completed_at": "number",
+        "error_codes": "strarray",
+        "head_hash": "hex64",
+        "head_seq": "int",
+        "hold_set": "bool",
+        "signed_through": "int|null",
+        "source": "string"
+      },
+      "domains": {
+        "covered": [
+          "full-chain-integrity-at-audit",
+          "hold-state"
+        ],
+        "excludable": [
+          "history-after-audited-head",
+          "semantic-truth"
+        ],
+        "open": [
+          "alteration-cause",
+          "alterations-after-completion",
+          "copy-availability"
+        ]
+      },
+      "excluded_domains_required": [
+        "history-after-audited-head",
+        "semantic-truth"
+      ],
+      "positive_code": "VALID",
+      "reason_codes": [
+        "PAYLOAD_HASH_MISMATCH",
+        "HASH_MISMATCH",
+        "PREV_MISMATCH",
+        "SEGMENT_SIZE_MISMATCH"
+      ],
+      "reason_on_positive": null,
+      "required_checks": [
+        "full-chain-verify",
+        "hold-evaluation"
+      ],
+      "subject_fields": {
+        "signer": "fingerprint|null",
+        "store_ref": "string"
+      },
+      "unknown_domains_required": [],
+      "unknown_may_be_empty": true,
+      "verdict_codes": [
+        "VALID",
+        "INVALID"
+      ]
+    },
+    "eri-receipt-judgment": {
+      "positive_code": "ESTABLISHED",
+      "reason_codes": [
+        "DECLARATION_INCOMPLETE",
+        "DECLARED_VS_DETECTED_MISMATCH",
+        "ADMISSIBILITY_FAILURE",
+        "DATA_HASH_BINDING_FAILURE",
+        "PAYLOAD_DIGEST_MISMATCH",
+        "BROKEN_LINK",
+        "MALFORMED_ARTIFACT",
+        "NONCANONICAL_AUTHORITY_BLOCK",
+        "SIGNER_REQUIRED_BUT_ABSENT",
+        "SIGNATURE_INVALID",
+        "HEAD_MISMATCH"
+      ],
+      "reason_on_positive": null,
+      "subject_fields": {
+        "artifact_family": "string",
+        "artifact_id": "string"
+      },
+      "variant_key": "artifact_family",
+      "variants": {
+        "receipt-chain": {
+          "assumption_kinds_required": [
+            "profile-convention"
+          ],
+          "check_na_conditions": {
+            "signature-verify": "signature_profile==none"
+          },
+          "checks": [
+            "link-recompute",
+            "hash-recompute",
+            "signature-verify",
+            "authority-block-check",
+            "claims-separation"
+          ],
+          "coverage_fields": {
+            "claims_count": "int",
+            "entry_range": "range2",
+            "head": "hex64",
+            "observations_count": "int",
+            "signature_profile": "enum:v1,legacy,none",
+            "signer": "fingerprint|null"
+          },
+          "domains": {
+            "covered": [
+              "chain-integrity",
+              "signature-validity",
+              "authority-declaration",
+              "claims-accounting"
+            ],
+            "excludable": [
+              "semantic-truth",
+              "runtime-enforcement",
+              "unobserved-side-effects",
+              "provenance-of-content"
+            ],
+            "open": [
+              "producer-key-compromise",
+              "unrecorded-runs"
+            ]
+          },
+          "excluded_domains_required": [
+            "semantic-truth",
+            "runtime-enforcement"
+          ],
+          "required_checks": [
+            "link-recompute",
+            "hash-recompute",
+            "signature-verify",
+            "authority-block-check",
+            "claims-separation"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        },
+        "scitt-ccf-production-receipt": {
+          "assumption_kinds_required": [
+            "out-of-band-trust"
+          ],
+          "check_na_conditions": {},
+          "checks": [
+            "admissibility",
+            "statement-digest",
+            "data-hash-binding",
+            "root-fold",
+            "root-signature"
+          ],
+          "coverage_fields": {
+            "kid_binding": "hex64",
+            "root": "hex64",
+            "statement_digest": "hex64"
+          },
+          "domains": {
+            "covered": [
+              "admissibility",
+              "digest-binding",
+              "receipt-validity"
+            ],
+            "excludable": [
+              "semantic-truth",
+              "service-identity-beyond-kid"
+            ],
+            "open": [
+              "service-key-compromise",
+              "multi-node-consensus",
+              "registration-time"
+            ]
+          },
+          "excluded_domains_required": [
+            "semantic-truth",
+            "service-identity-beyond-kid"
+          ],
+          "required_checks": [
+            "admissibility",
+            "statement-digest",
+            "data-hash-binding",
+            "root-fold",
+            "root-signature"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        },
+        "strata-preserved-payload": {
+          "assumption_kinds_required": [],
+          "check_na_conditions": {},
+          "checks": [
+            "decode",
+            "digest-compare"
+          ],
+          "coverage_fields": {
+            "digest_match": "bool",
+            "recovered_bytes": "int",
+            "reference_digest": "hex64"
+          },
+          "domains": {
+            "covered": [
+              "byte-recovery",
+              "digest-equality"
+            ],
+            "excludable": [
+              "semantic-truth",
+              "provenance-of-bytes",
+              "storage-history"
+            ],
+            "open": [
+              "pre-storage-transformations"
+            ]
+          },
+          "excluded_domains_required": [
+            "semantic-truth",
+            "provenance-of-bytes"
+          ],
+          "required_checks": [
+            "decode",
+            "digest-compare"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        }
+      },
+      "verdict_codes": [
+        "ESTABLISHED",
+        "ATTESTED_ONLY",
+        "NOT_ESTABLISHED"
+      ]
+    },
+    "established-judgment": {
+      "assumption_kinds_required": [
+        "record-integrity",
+        "declared-value"
+      ],
+      "check_na_conditions": {},
+      "checks": [
+        "hold-check",
+        "audit-coverage-check",
+        "freshness-check",
+        "chain-verify-now",
+        "coverage-check"
+      ],
+      "coverage_fields": {
+        "audit_age_seconds": "number|null",
+        "audit_head": "hex64|null",
+        "audit_head_seq": "int|null",
+        "audit_source": "string|null",
+        "audit_ts": "number|null",
+        "freshness_bound_seconds": "int",
+        "judged_head": "hex64",
+        "judged_seq": "int",
+        "signed_through": "int|null"
+      },
+      "domains": {
+        "covered": [
+          "audit-freshness",
+          "coverage-at-judged-head",
+          "hold-state"
+        ],
+        "excludable": [
+          "history-after-audited-head",
+          "semantic-truth",
+          "alteration-cause"
+        ],
+        "open": [
+          "alterations-inside-freshness-window",
+          "post-judgment-alteration"
+        ]
+      },
+      "excluded_domains_required": [
+        "history-after-audited-head",
+        "semantic-truth"
+      ],
+      "positive_code": "ESTABLISHED",
+      "reason_codes": [
+        "AUDIT_FRESH",
+        "AUDIT_STALE",
+        "AUDIT_HOLD",
+        "EMPTY_CHAIN",
+        "STORE_UNSIGNED",
+        "BEYOND_SIGNED_COVERAGE",
+        "PAYLOAD_HASH_MISMATCH",
+        "HASH_MISMATCH",
+        "PREV_MISMATCH"
+      ],
+      "reason_on_positive": "AUDIT_FRESH",
+      "required_checks": [
+        "hold-check",
+        "audit-coverage-check",
+        "freshness-check",
+        "chain-verify-now",
+        "coverage-check"
+      ],
+      "subject_fields": {
+        "signer": "fingerprint|null",
+        "store_ref": "string"
+      },
+      "unknown_domains_required": [
+        "alterations-inside-freshness-window"
+      ],
+      "unknown_may_be_empty": false,
+      "verdict_codes": [
+        "ESTABLISHED",
+        "NOT_ESTABLISHED"
+      ]
+    },
+    "memory-judgment": {
+      "coverage_fields": {
+        "entry_seq": "int|null",
+        "inside_coverage": "bool",
+        "signed_through": "int|null"
+      },
+      "positive_code": "ESTABLISHED",
+      "reason_codes": [
+        "ORIGIN_SIGNATURE_VALID",
+        "ORIGIN_DECLARED_NOT_SIGNED",
+        "ORIGIN_MISATTRIBUTED",
+        "ORIGIN_ESTABLISHED",
+        "AGENT_ASSERTION_UNCONFIRMED",
+        "BEYOND_SIGNED_COVERAGE",
+        "PAYLOAD_HASH_MISMATCH",
+        "RECEIPTS_COVER_INSTRUMENTED_READS_ONLY"
+      ],
+      "reason_on_positive": "ORIGIN_SIGNATURE_VALID",
+      "subject_fields": {
+        "entry_key": "string|null",
+        "entry_seq": "int|null",
+        "layer": "enum:origin,claim,record,read",
+        "signer": "fingerprint",
+        "store_ref": "string"
+      },
+      "variant_key": "layer",
+      "variants": {
+        "claim": {
+          "assumption_kinds_required": [],
+          "assumption_kinds_required_if_positive": [],
+          "check_na_conditions": {},
+          "checks": [
+            "provenance-signature-verify",
+            "chain-verify",
+            "coverage-check"
+          ],
+          "domains": {
+            "covered": [
+              "origin-attribution",
+              "record-coverage"
+            ],
+            "excludable": [
+              "content-truth",
+              "physical-key-custody"
+            ],
+            "open": [
+              "key-holder-comprehension",
+              "declared-timing"
+            ]
+          },
+          "excluded_domains_required": [
+            "content-truth"
+          ],
+          "required_checks": [
+            "provenance-signature-verify",
+            "chain-verify",
+            "coverage-check"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        },
+        "origin": {
+          "assumption_kinds_required": [],
+          "assumption_kinds_required_if_positive": [
+            "custody"
+          ],
+          "check_na_conditions": {},
+          "checks": [
+            "provenance-signature-verify",
+            "chain-verify",
+            "coverage-check"
+          ],
+          "domains": {
+            "covered": [
+              "origin-attribution",
+              "record-coverage"
+            ],
+            "excludable": [
+              "content-truth",
+              "physical-key-custody"
+            ],
+            "open": [
+              "key-holder-comprehension",
+              "declared-timing"
+            ]
+          },
+          "excluded_domains_required": [
+            "content-truth"
+          ],
+          "required_checks": [
+            "provenance-signature-verify",
+            "chain-verify",
+            "coverage-check"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        },
+        "read": {
+          "assumption_kinds_required": [],
+          "assumption_kinds_required_if_positive": [],
+          "check_na_conditions": {},
+          "checks": [
+            "receipt-chain-verify",
+            "coverage-check"
+          ],
+          "domains": {
+            "covered": [
+              "read-reconstruction"
+            ],
+            "excludable": [
+              "uninstrumented-reads",
+              "content-truth"
+            ],
+            "open": [
+              "uninstrumented-read-existence",
+              "declared-timing"
+            ]
+          },
+          "excluded_domains_required": [
+            "uninstrumented-reads"
+          ],
+          "required_checks": [
+            "receipt-chain-verify",
+            "coverage-check"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        },
+        "record": {
+          "assumption_kinds_required": [],
+          "assumption_kinds_required_if_positive": [],
+          "check_na_conditions": {},
+          "checks": [
+            "chain-verify",
+            "coverage-check",
+            "payload-hash-check"
+          ],
+          "domains": {
+            "covered": [
+              "record-coverage",
+              "payload-integrity"
+            ],
+            "excludable": [
+              "content-truth",
+              "physical-key-custody"
+            ],
+            "open": [
+              "key-holder-comprehension",
+              "declared-timing"
+            ]
+          },
+          "excluded_domains_required": [
+            "content-truth"
+          ],
+          "required_checks": [
+            "chain-verify",
+            "coverage-check",
+            "payload-hash-check"
+          ],
+          "unknown_domains_required": [],
+          "unknown_may_be_empty": true
+        }
+      },
+      "verdict_codes": [
+        "ESTABLISHED",
+        "ATTESTED_ONLY",
+        "NOT_ESTABLISHED"
+      ]
+    },
+    "recovery-outcome": {
+      "assumption_kinds_required": [],
+      "check_na_conditions": {
+        "reaudit": "verdict==ALTERED_UNRECOVERABLE"
+      },
+      "checks": [
+        "digest-comparison",
+        "reaudit"
+      ],
+      "coverage_fields": {
+        "candidate_digest": "hex64|null",
+        "reaudit_valid": "bool|null",
+        "sealed_digest": "hex64",
+        "source_kind": "string|null",
+        "source_ref": "string|null"
+      },
+      "domains": {
+        "covered": [
+          "digest-equality",
+          "restoration-integrity"
+        ],
+        "excludable": [
+          "source-provenance",
+          "alteration-cause"
+        ],
+        "open": [
+          "original-content",
+          "copy-existence"
+        ]
+      },
+      "excluded_domains_required": [
+        "source-provenance"
+      ],
+      "positive_code": "RESTORED",
+      "reason_codes": [],
+      "reason_on_positive": null,
+      "required_checks": [
+        "digest-comparison",
+        "reaudit"
+      ],
+      "subject_fields": {
+        "seq": "int",
+        "signer": "fingerprint|null",
+        "store_ref": "string"
+      },
+      "unknown_domains_required": [],
+      "unknown_domains_required_if": {
+        "domains": [
+          "original-content"
+        ],
+        "verdict_code": "ALTERED_UNRECOVERABLE"
+      },
+      "unknown_may_be_empty": true,
+      "verdict_codes": [
+        "RESTORED",
+        "ALTERED_UNRECOVERABLE"
+      ]
+    },
+    "strata-chain-verification": {
+      "assumption_kinds_required": [
+        "profile-convention"
+      ],
+      "check_na_conditions": {
+        "anchor-signature-verify": "signed_through==null"
+      },
+      "checks": [
+        "payload-rehash",
+        "link-recompute",
+        "anchor-signature-verify"
+      ],
+      "coverage_fields": {
+        "entries_verified": "int",
+        "head_hash": "hex64",
+        "head_seq": "int",
+        "signed_through": "int|null"
+      },
+      "domains": {
+        "covered": [
+          "payload-integrity",
+          "chain-linkage",
+          "anchor-coverage"
+        ],
+        "excludable": [
+          "establishment",
+          "semantic-truth",
+          "history-outside-store"
+        ],
+        "open": [
+          "second-store-existence",
+          "witness-state"
+        ]
+      },
+      "excluded_domains_required": [
+        "establishment",
+        "semantic-truth"
+      ],
+      "positive_code": "VALID",
+      "reason_codes": [
+        "PAYLOAD_HASH_MISMATCH",
+        "HASH_MISMATCH",
+        "PREV_MISMATCH",
+        "SEGMENT_SIZE_MISMATCH"
+      ],
+      "reason_on_positive": null,
+      "required_checks": [
+        "payload-rehash",
+        "link-recompute",
+        "anchor-signature-verify"
+      ],
+      "subject_fields": {
+        "signer": "fingerprint|null",
+        "store_ref": "string"
+      },
+      "unknown_domains_required": [],
+      "unknown_may_be_empty": true,
+      "verdict_codes": [
+        "VALID",
+        "INVALID"
+      ]
+    },
+    "vfc-checkpoint-open": {
+      "assumption_kinds_required": [
+        "custody",
+        "record-integrity"
+      ],
+      "check_na_conditions": {
+        "witness-descent": "witness_present==false"
+      },
+      "checks": [
+        "checkpoint-signature-verify",
+        "frontier-spot-check",
+        "anchor-spot-check",
+        "catchup-verify",
+        "witness-descent"
+      ],
+      "coverage_fields": {
+        "anchor_hash": "hex64",
+        "catchup_range": "range2",
+        "frontier_hash": "hex64",
+        "frontier_seq": "int",
+        "spill_digest": "hex64",
+        "vfc_counter": "int",
+        "witness_present": "bool",
+        "witness_tip_counter": "int|null"
+      },
+      "domains": {
+        "covered": [
+          "frontier-validity",
+          "catchup-integrity",
+          "rollback-with-witness"
+        ],
+        "excludable": [
+          "deep-prefix-payload-verification",
+          "encrypted-store-open",
+          "unsigned-store-open"
+        ],
+        "open": [
+          "unwitnessed-rollback-residual",
+          "witness-placement"
+        ]
+      },
+      "excluded_domains_required": [
+        "deep-prefix-payload-verification"
+      ],
+      "positive_code": "OPEN_CHECKPOINT",
+      "reason_codes": [
+        "VFC_ROLLBACK_DETECTED",
+        "FRONTIER_VOID",
+        "UNVERIFIED_TAIL"
+      ],
+      "reason_on_positive": null,
+      "required_checks": [
+        "checkpoint-signature-verify",
+        "frontier-spot-check",
+        "anchor-spot-check",
+        "catchup-verify",
+        "witness-descent"
+      ],
+      "subject_fields": {
+        "store_id": "fingerprint",
+        "store_ref": "string"
+      },
+      "unknown_domains_required": [
+        "unwitnessed-rollback-residual"
+      ],
+      "unknown_may_be_empty": false,
+      "verdict_codes": [
+        "OPEN_CHECKPOINT",
+        "OPEN_FULL",
+        "REFUSED"
+      ]
+    }
+  },
+  "unknown_statuses": [
+    "unmeasured",
+    "untested",
+    "undecided",
+    "unobservable"
+  ]
+}

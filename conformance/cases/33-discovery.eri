@@ -1,0 +1,6 @@
+grant identity
+let mine = list_service("Bread Co", ["food"], "fresh daily", "https://example.invalid/bread")
+print "listed=" + mine.name
+let found = discover("food")
+print "found=" + len(found)
+print "dir=" + len(directory())

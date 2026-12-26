@@ -1,0 +1,11 @@
+# Bad data by typo: 'prce' instead of 'price'. The CHECKER catches
+# this one before anything runs — the field list is static.
+
+shape Order {
+  item: text
+  price: cents
+  qty: count where qty > 0
+}
+
+let o = Order { item: "Mug", prce: 1200, qty: 1 }
+print "MAIN RAN — you should never see this line"

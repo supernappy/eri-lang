@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eri-lang"
+version = "2.9.0"
+description = "Eri — a programming language for the AI era: vows, grants, examples, and sealed receipt testimony in every program. (Formerly named Ola; renamed 2026-12-21.)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+keywords = ["programming-language", "ai", "verification", "receipts"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Interpreters",
+]
+
+[project.scripts]
+eri = "eri_lang.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# The toolchain rides as package data beside cli.py: the proven tools
+# locate std/ and each other relative to their own files, so the whole
+# tree is carried verbatim under eri_lang/toolchain/.
+[tool.setuptools.package-data]
+eri_lang = [
+    "toolchain/eri",
+    "toolchain/*.py",
+    "toolchain/*.md",
+    "toolchain/std/*.eri",
+    "toolchain/std/*.ola",
+    "toolchain/developer-skill/*.md",
+    "toolchain/developer-skill/examples/*.ola",
+    "toolchain/developer-skill/examples/modules/*.ola",
+    "toolchain/developer-skill/reference/*.md",
+]

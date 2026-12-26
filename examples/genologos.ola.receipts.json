@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "power",
+  "detail": "scatter examples/fib.ola",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "ec63eaac3c07ad36fc23e9ec451d01ac4d39164635d1f5138cbff3ab2a78f0cd",
+  "data": "{\"fragments\": \"examples/fib.fragments.json\", \"template\": \"examples/fib.template.json\", \"source_sha256\": \"66ecb01a98b452751170a80d1d5f21f9f976a9331a53a604b22ac702975dc645\"}"
+ },
+ {
+  "i": 2,
+  "kind": "power",
+  "detail": "assemble examples/fib.fragments.json via template ola:784133a1c12787a9#238fa6afd709e066",
+  "prev": "ec63eaac3c07ad36fc23e9ec451d01ac4d39164635d1f5138cbff3ab2a78f0cd",
+  "hash": "40e3c97581a43fa08ef2931e6a7023288f7edcef9b165377730e477df24db387",
+  "data": "{\"template\": \"238fa6afd709e066\", \"author\": \"ola:784133a1c12787a9\", \"source\": \"# Recursion + loops: Fibonacci, computed in Ola.\\n\\nfn fib(n) {\\n  if n < 2 { return n }\\n  return fib(n - 1) + fib(n - 2)\\n}\\n\\nlet i = 0\\nwhile i <= 10 {\\n  print \\\"fib(\\\" + i + \\\") = \\\" + fib(i)\\n  i = i + 1\\n}\\n\\nprint \\\"and fib(15) = \\\" + fib(15)\\n\"}"
+ },
+ {
+  "i": 3,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "40e3c97581a43fa08ef2931e6a7023288f7edcef9b165377730e477df24db387",
+  "hash": "4d2003b5f90b6a6bf554a5c1fda99544275bcb29a7ce840e8d3e99e74b7f2e78"
+ }
+]

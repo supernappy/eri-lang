@@ -1,0 +1,3 @@
+grant files
+write_file("note.txt", "hello files")
+print read_file("note.txt")

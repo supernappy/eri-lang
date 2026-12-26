@@ -1,0 +1,38 @@
+# The template sale, seller's side (v1.4). Run AS the seller,
+# after scattering the program (scatter leaves the fragments in
+# the fragments collection, where sync carries them as noise;
+# the template file stays on this machine until delivery).
+# Accepting binds the buyer's escrow; delivering the template
+# settles it — derivation pays me the moment a template that
+# assembles the named fragments into the escrowed hash lands in
+# the signed delivery record. A wrong template is refused
+# before anything is signed, and plain deal_deliver is refused
+# on a template deal: 'trust me' is not a deliverable.
+#
+# Honest limit: the delivered template sits in the ledger, so
+# after the sale anyone who can read the ledger can assemble
+# the program. The first buyer funds the release; this is
+# selling a book into the open, not a per-seat licence.
+
+grant money identity files
+
+let fragments = "path/to/program.fragments.json"
+let template = "path/to/program.template.json"
+let me = fingerprint(my_key())
+let settled = false
+
+for d in read_deals() {
+  print "standing deal " + d.id + " — " + d.amount + " from " + d.from + ", state " + d.state
+  if d.to == me and d.state == "offered" and d.expect != "" {
+    let a = deal_accept(d.id)
+    print "accepted — deal is now " + a.state + " (escrow bound)"
+    let done = deal_deliver_template(d.id, fragments, template)
+    print "template delivered — deal is now " + done.state
+    settled = true
+  }
+}
+
+if settled == false {
+  print "no standing template offer addressed to " + me
+}
+print "the till holds, provably: " + balance()

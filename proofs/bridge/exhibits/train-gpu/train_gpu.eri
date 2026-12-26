@@ -1,0 +1,12 @@
+grant bridge
+grant files
+budget bridge 5
+bridge root "."
+bridge engine "train-gpu" "run_gpu_engine.py"
+let r = bridge_run("train-gpu", ["data.csv", "model.json", "metrics.json", "7", "200"], ["data.csv"], ["model.json", "metrics.json"])
+print r.exit
+print r.ok
+print r.engine_sha256
+print r.outputs
+print read_file("metrics.json")
+check r.exit == 0

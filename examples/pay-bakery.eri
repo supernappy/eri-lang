@@ -1,0 +1,11 @@
+# Pay the bakery — a transfer between two programs, signed by the
+# sender, counted only while its signature verifies.
+
+grant money identity
+
+let bakery = "29397d399155423be3acc47049be4db10a1eb28d73267295b5ed2bfd0c3e28ca"
+
+let sent = transfer(bakery, 120, "for the Saturday stall website")
+print "sent 120 — transfer " + sent.id
+print "my balance now: " + balance()
+print "the bakery's balance now: " + balance_of(bakery)

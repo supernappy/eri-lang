@@ -1,0 +1,11 @@
+# The bakery's till — run AS the bakery (its own identity).
+# It counts what it provably holds, then pays the driver.
+
+grant money identity
+
+let driver = "4904d0483676eaf00c95a94faf015b5b6738eae5858ad7311f0e23d43160d4e2"
+
+print "the till holds, provably: " + balance()
+let sent = transfer(driver, 45, "flour delivery")
+print "paid the driver 45 — transfer " + sent.id
+print "the till now holds: " + balance()

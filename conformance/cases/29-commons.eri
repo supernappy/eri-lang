@@ -1,0 +1,5 @@
+grant identity
+claim("the bread is fresh")
+let cs = read_claims()
+print "claims=" + len(cs)
+print cs[0].text

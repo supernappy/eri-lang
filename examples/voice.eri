@@ -1,0 +1,17 @@
+# Voice — a program with its own name, speaking in the commons,
+# and hearing only what still verifies.
+
+grant identity
+
+let key = my_key()
+print "this program is " + fingerprint(key)
+print "its full public key: " + key
+
+let mine = claim("Juniper & Rye delivers before noon on Saturdays")
+print "claim published under my own name: " + mine.by
+
+let heard = read_claims()
+for h in heard {
+  print "standing, verified: '" + h.text + "' — by " + h.by
+}
+print "claims standing in the commons: " + len(heard)

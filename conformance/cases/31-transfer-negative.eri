@@ -1,0 +1,3 @@
+grant money identity issue
+issue(50)
+transfer(my_key(), 0 - 5, "bad")

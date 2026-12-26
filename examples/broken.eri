@@ -1,0 +1,16 @@
+# A program with three planted faults. The v0.4 checker should catch
+# ALL of them without running a single line of the program.
+
+grant files
+
+fn withdraw(balance, amount)
+  requires amount > 0 and amount <= balance
+  ensures result == balance - amount
+{
+  return balance - amount
+}
+
+let balance = 50
+print withdraw(balanc, 100, 5)
+pay(10, "Juniper & Rye")
+print "MAIN RAN — you should never see this line"

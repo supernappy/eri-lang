@@ -1,0 +1,11 @@
+# Bad data at birth: a negative price. The shape refuses it.
+
+shape Order {
+  item: text
+  price: cents
+  qty: count where qty > 0
+}
+
+print "trying to make an order priced at -50 cents..."
+let o = Order { item: "Mug", price: -50, qty: 1 }
+print "this line never prints — the order never existed"

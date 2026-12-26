@@ -1,0 +1,8 @@
+# Listen — a different program. It owns no key to the claims it
+# reads; it simply refuses to hear anything that doesn't verify.
+
+let heard = read_claims()
+for h in heard {
+  print "standing, verified: '" + h.text + "' — by " + h.by
+}
+print "claims standing in the commons: " + len(heard)

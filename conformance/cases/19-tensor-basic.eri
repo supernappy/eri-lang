@@ -1,0 +1,5 @@
+let w = tensor([[1, 2], [3, 4]])
+print "sum=" + tsum(w)
+print "shape=" + tshape(w)
+print transpose(w)
+print "dot=" + dot(tensor([1, 2]), tensor([3, 4]))

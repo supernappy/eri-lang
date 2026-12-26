@@ -1,0 +1,212 @@
+{
+ "subcorpus": "hand-cases (SPEC \u00a715) \u2014 separate from the 50-case main corpus; counts never folded in",
+ "counts": {
+  "interp": {
+   "pass": 6,
+   "total": 6
+  },
+  "js": {
+   "agree": 6,
+   "diverge": 0,
+   "total": 6
+  },
+  "native": {
+   "agree": 6,
+   "diverge": 0,
+   "total": 6
+  },
+  "wasm": {
+   "refuses_by_name": 6,
+   "other": 0,
+   "total": 6
+  }
+ },
+ "cases": [
+  {
+   "case": "01-hand-ok",
+   "expected_rc": 0,
+   "expected_fault": null,
+   "interp": {
+    "rc": 0,
+    "stdout": "hello hand\n\n0\nalpha\nbeta\n",
+    "fault": null,
+    "head": "4784fc89464e9c48a6e5a33a474443010af48db02ff76e8f07f8742bcd4c5fd3"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 0,
+    "stdout": "hello hand\n\n0\nalpha\nbeta\n",
+    "fault": null,
+    "head": "4784fc89464e9c48a6e5a33a474443010af48db02ff76e8f07f8742bcd4c5fd3",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 0,
+    "stdout": "hello hand\n\n0\nalpha\nbeta\n",
+    "fault": null,
+    "head": "4784fc89464e9c48a6e5a33a474443010af48db02ff76e8f07f8742bcd4c5fd3",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  },
+  {
+   "case": "02-hand-excerpt",
+   "expected_rc": 0,
+   "expected_fault": null,
+   "interp": {
+    "rc": 0,
+    "stdout": "hello hand\n",
+    "fault": null,
+    "head": "f631b641e2d34171a695acc102b56ebc0bb1bead6e3e6bef6027852d62f7fdb7"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 0,
+    "stdout": "hello hand\n",
+    "fault": null,
+    "head": "f631b641e2d34171a695acc102b56ebc0bb1bead6e3e6bef6027852d62f7fdb7",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 0,
+    "stdout": "hello hand\n",
+    "fault": null,
+    "head": "f631b641e2d34171a695acc102b56ebc0bb1bead6e3e6bef6027852d62f7fdb7",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  },
+  {
+   "case": "03-hand-ungranted",
+   "expected_rc": 1,
+   "expected_fault": "CAPABILITY DENIED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "CAPABILITY DENIED",
+    "head": "6706e114afee0c0bea7ab1b72cedda28c6943b1042ccd2831caa78b67d097924"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "CAPABILITY DENIED",
+    "head": "6706e114afee0c0bea7ab1b72cedda28c6943b1042ccd2831caa78b67d097924",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "CAPABILITY DENIED",
+    "head": "6706e114afee0c0bea7ab1b72cedda28c6943b1042ccd2831caa78b67d097924",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  },
+  {
+   "case": "04-hand-outofpolicy",
+   "expected_rc": 1,
+   "expected_fault": "HAND REFUSED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "e42a41016d068c7fe072f7214392ac862b24dac101b36c17ef524fe6ae6fa216"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "e42a41016d068c7fe072f7214392ac862b24dac101b36c17ef524fe6ae6fa216",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "e42a41016d068c7fe072f7214392ac862b24dac101b36c17ef524fe6ae6fa216",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  },
+  {
+   "case": "05-hand-budget",
+   "expected_rc": 1,
+   "expected_fault": "BUDGET EXCEEDED",
+   "interp": {
+    "rc": 1,
+    "stdout": "one\n",
+    "fault": "BUDGET EXCEEDED",
+    "head": "794b9de761c6de0e0d537ddf43098cc8eec090e231fcd2f99a8f3cd61eb8b7c1"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "one\n",
+    "fault": "BUDGET EXCEEDED",
+    "head": "794b9de761c6de0e0d537ddf43098cc8eec090e231fcd2f99a8f3cd61eb8b7c1",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "stdout": "one\n",
+    "fault": "BUDGET EXCEEDED",
+    "head": "794b9de761c6de0e0d537ddf43098cc8eec090e231fcd2f99a8f3cd61eb8b7c1",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  },
+  {
+   "case": "06-hand-spawn",
+   "expected_rc": 1,
+   "expected_fault": "HAND REFUSED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "b74281313965f21709f3f2e064488242c00dd159baeafc113f7765c80a963c63"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "b74281313965f21709f3f2e064488242c00dd159baeafc113f7765c80a963c63",
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "HAND REFUSED",
+    "head": "b74281313965f21709f3f2e064488242c00dd159baeafc113f7765c80a963c63",
+    "class": "agree"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: 'hand' policy declarations (the testified hand, SPEC \u00a715) are not supported by the WASM subset \u2014 refused by name"
+   }
+  }
+ ]
+}

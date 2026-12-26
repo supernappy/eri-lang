@@ -1,0 +1,35 @@
+# The template sale, buyer's side (v1.4) — Genologos composed
+# with the Deal. The seller has already published the fragments
+# (noise to everyone); what is for sale is the template, the
+# means of reorganizing them. The offer escrows against the
+# exact program: fragments name + source hash, both read off the
+# published fragments doc. When the seller delivers a template
+# that assembles those fragments into that hash, derivation
+# settles the deal by itself — the template arrives in the same
+# signed record that pays the seller. No release signature from
+# me, and no way for either of us to take the goods or the money
+# without the other moving.
+#
+# Fill in: the seller's key, and the expect string built from
+# their published fragments doc. Fund first (see mint.ola).
+
+grant money identity
+
+let seller = "0000000000000000000000000000000000000000000000000000000000000000"
+let expect = "genologos:000000000000000000000000:0000000000000000000000000000000000000000000000000000000000000000"
+
+example "a template offer escrows" {
+  let probe = deal_offer(seller, 10, "example — never signed", expect)
+  check probe.state == "offered"
+  check probe.expect == expect
+}
+
+print "my provable balance before: " + balance()
+
+let deal = deal_offer(seller, 200, "stall.ola template", expect)
+print "deal " + deal.id + " is " + deal.state
+print "my spendable balance now (200 escrowed): " + balance()
+print "the seller's balance (nothing yet): " + balance_of(seller)
+print "when they deliver, read the template from deal_status(id).note"
+print "— it starts with 'genologos-template:' — write it to a file,"
+print "and assemble(fragments, template) rebuilds the program"

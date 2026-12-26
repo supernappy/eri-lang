@@ -1,0 +1,6 @@
+fn f(x)
+ requires x > 0
+{
+ return x
+}
+print f(0 - 5)

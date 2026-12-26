@@ -1,0 +1,12 @@
+grant hand
+budget hand 10
+hand root "root"
+hand allow "echo"
+hand allow "cat"
+let r = hand_run(["echo", "hello hand"])
+print r.stdout
+print r.exit
+let c = hand_run(["cat", "data.txt"])
+print c.stdout
+check r.exit == 0
+check c.stdout == "alpha\nbeta\n"

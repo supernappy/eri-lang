@@ -1,0 +1,77 @@
+# Deal Board — a real Ola UI program (see olaui.py).
+#
+# The contract: start() returns the first state (a Board, born from
+# its shape — an invalid board cannot exist), view(state) declares
+# the screen as data, and on_<event>(state, event) handlers advance
+# the state. Every handler result is re-validated against the Board
+# shape before it becomes the state; a handler that falls off its
+# end returns nothing, and nothing means the event is REFUSED —
+# the state stands, and the refusal is shown, never silent.
+#
+# Deal's own where rule keeps status inside its three legal values,
+# and the handlers keep the transitions legal: a deal can only be
+# delivered after it has been accepted. Delivering an offered deal
+# is refused by on_deliver, below — try it in the proof harness.
+
+shape Deal {
+  id: count,
+  title: text,
+  amount: cents,
+  status: text where status == "offered" or status == "accepted" or status == "delivered"
+}
+
+shape Board {
+  deals: anything,
+  done: count
+}
+
+fn start() {
+  return Board{deals: [
+    Deal{id: 1, title: "Morning Loaf — bakery site", amount: 12000, status: "offered"},
+    Deal{id: 2, title: "Market Stall — weekend", amount: 4500, status: "offered"}
+  ], done: 0}
+}
+
+fn deal_row(d) {
+  return {kind: "row", children: [
+    {kind: "text", text: d.title + " — $" + (d.amount / 100) + " — " + d.status},
+    {kind: "button", label: "Accept", event: "accept", arg: d.id},
+    {kind: "button", label: "Deliver", event: "deliver", arg: d.id}
+  ]}
+}
+
+fn view(state) {
+  let rows = [{kind: "heading", text: "Deal Board"},
+              {kind: "text", text: "delivered so far: " + state.done}]
+  for d in state.deals {
+    push(rows, deal_row(d))
+  }
+  return {kind: "column", children: rows}
+}
+
+fn find_deal(state, id) {
+  for d in state.deals {
+    if d.id == id {
+      return d
+    }
+  }
+}
+
+fn on_accept(state, event) {
+  let d = find_deal(state, event.arg)
+  if type_of(d) != "nothing" and d.status == "offered" {
+    d.status = "accepted"
+    return state
+  }
+  # no return: the event is refused, the state stands
+}
+
+fn on_deliver(state, event) {
+  let d = find_deal(state, event.arg)
+  if type_of(d) != "nothing" and d.status == "accepted" {
+    d.status = "delivered"
+    state.done = state.done + 1
+    return state
+  }
+  # delivering before acceptance lands here: refused
+}

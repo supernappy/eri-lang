@@ -1,0 +1,21 @@
+# greeter — a tiny sample Eri library, used by package/prove_package.py
+# to prove the pin/fetch mechanism end to end. A module proves itself
+# at import: the example below runs in the checker, the interpreter,
+# and compiled code before any importing program proceeds.
+
+fn greet(name)
+  requires len(name) > 0
+{
+  return "hello, " + name
+}
+
+fn farewell(name)
+  requires len(name) > 0
+{
+  return "goodbye, " + name
+}
+
+example "greeter basics" {
+  check greet("world") == "hello, world"
+  check farewell("world") == "goodbye, world"
+}

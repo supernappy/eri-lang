@@ -1,0 +1,583 @@
+# std/lists — working with lists: map, filter, fold and friends.
+# Functions are values in Ola, so map/filter/fold/find take the
+# function to apply as an argument: lists.map(xs, double).
+#
+# A note on the examples: they compare results through join()
+# (a text projection), never with == on lists themselves — the
+# interpreter compares lists by value, compiled JS compares them
+# by identity, and a module's examples must mean the same thing
+# in every implementation. (Documented in STDLIB.md.)
+
+fn map(xs, f) {
+  let out = []
+  for x in xs {
+    push(out, f(x))
+  }
+  return out
+}
+
+fn filter(xs, f) {
+  let out = []
+  for x in xs {
+    if f(x) {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn fold(xs, start, f) {
+  let acc = start
+  for x in xs {
+    acc = f(acc, x)
+  }
+  return acc
+}
+
+fn find(xs, f) {
+  for x in xs {
+    if f(x) {
+      return x
+    }
+  }
+  # falls off the end: nothing found, so nothing is returned
+}
+
+fn has(xs, v) {
+  for x in xs {
+    if x == v {
+      return true
+    }
+  }
+  return false
+}
+
+fn sum(xs) {
+  let t = 0
+  for x in xs {
+    t = t + x
+  }
+  return t
+}
+
+fn reversed(xs) {
+  let out = []
+  let i = len(xs) - 1
+  while i >= 0 {
+    push(out, xs[i])
+    i = i - 1
+  }
+  return out
+}
+
+fn unique(xs) {
+  let out = []
+  for x in xs {
+    if not has(out, x) {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn sort(xs) {
+  let n = len(xs)
+  let src = []
+  let dst = []
+  for x in xs {
+    push(src, x)
+    push(dst, x)
+  }
+  if n < 2 {
+    return src
+  }
+  let width = 1
+  while width < n {
+    let lo = 0
+    while lo < n {
+      let mid = lo + width
+      if mid > n {
+        mid = n
+      }
+      let hi = lo + 2 * width
+      if hi > n {
+        hi = n
+      }
+      let i = lo
+      let j = mid
+      let k = lo
+      while k < hi {
+        if j >= hi or (i < mid and not (src[j] < src[i])) {
+          dst[k] = src[i]
+          i = i + 1
+        } else {
+          dst[k] = src[j]
+          j = j + 1
+        }
+        k = k + 1
+      }
+      lo = lo + 2 * width
+    }
+    let t = src
+    src = dst
+    dst = t
+    width = width * 2
+  }
+  return src
+}
+
+fn take(xs, n) {
+  let out = []
+  let i = 0
+  while i < len(xs) and i < n {
+    push(out, xs[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn drop(xs, n) {
+  let out = []
+  let i = n
+  while i < len(xs) {
+    push(out, xs[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn zip(a, b) {
+  let out = []
+  let i = 0
+  while i < len(a) and i < len(b) {
+    push(out, [a[i], b[i]])
+    i = i + 1
+  }
+  return out
+}
+
+fn enumerate(xs) {
+  let out = []
+  let i = 0
+  while i < len(xs) {
+    push(out, [i, xs[i]])
+    i = i + 1
+  }
+  return out
+}
+
+fn chunk(xs, n)
+  requires n >= 1
+{
+  let out = []
+  let i = 0
+  while i < len(xs) {
+    let part = []
+    let j = 0
+    while j < n and i + j < len(xs) {
+      push(part, xs[i + j])
+      j = j + 1
+    }
+    push(out, part)
+    i = i + n
+  }
+  return out
+}
+
+fn flatten(xs) {
+  let out = []
+  for sub in xs {
+    for x in sub {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn partition(xs, f) {
+  let yes = []
+  let no = []
+  for x in xs {
+    if f(x) {
+      push(yes, x)
+    } else {
+      push(no, x)
+    }
+  }
+  return [yes, no]
+}
+
+fn take_while(xs, f) {
+  let out = []
+  for x in xs {
+    if not f(x) {
+      return out
+    }
+    push(out, x)
+  }
+  return out
+}
+
+fn drop_while(xs, f) {
+  let out = []
+  let dropping = true
+  for x in xs {
+    if dropping {
+      if not f(x) {
+        dropping = false
+        push(out, x)
+      }
+    } else {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn sort_by(xs, f) {
+  let n = len(xs)
+  let skeys = []
+  let svals = []
+  let dkeys = []
+  let dvals = []
+  for x in xs {
+    let k0 = f(x)
+    push(skeys, k0)
+    push(svals, x)
+    push(dkeys, k0)
+    push(dvals, x)
+  }
+  if n < 2 {
+    return svals
+  }
+  let width = 1
+  while width < n {
+    let lo = 0
+    while lo < n {
+      let mid = lo + width
+      if mid > n {
+        mid = n
+      }
+      let hi = lo + 2 * width
+      if hi > n {
+        hi = n
+      }
+      let i = lo
+      let j = mid
+      let k = lo
+      while k < hi {
+        if j >= hi or (i < mid and not (skeys[j] < skeys[i])) {
+          dkeys[k] = skeys[i]
+          dvals[k] = svals[i]
+          i = i + 1
+        } else {
+          dkeys[k] = skeys[j]
+          dvals[k] = svals[j]
+          j = j + 1
+        }
+        k = k + 1
+      }
+      lo = lo + 2 * width
+    }
+    let tk = skeys
+    skeys = dkeys
+    dkeys = tk
+    let tv = svals
+    svals = dvals
+    dvals = tv
+    width = width * 2
+  }
+  return svals
+}
+
+fn _key_text(k) {
+  if type_of(k) == "text" {
+    return k
+  }
+  return "" + k
+}
+
+fn _has_key(rec, k) {
+  for key in keys(rec) {
+    if key == k {
+      return true
+    }
+  }
+  return false
+}
+
+fn index_by(xs, f) {
+  let rec = {}
+  for x in xs {
+    rec[_key_text(f(x))] = x
+  }
+  return rec
+}
+
+fn group_by(xs, f) {
+  let rec = {}
+  for x in xs {
+    let k = _key_text(f(x))
+    if not _has_key(rec, k) {
+      rec[k] = []
+    }
+    push(rec[k], x)
+  }
+  return rec
+}
+
+fn count_if(xs, f) {
+  let n = 0
+  for x in xs {
+    if f(x) {
+      n = n + 1
+    }
+  }
+  return n
+}
+
+fn any(xs, f) {
+  for x in xs {
+    if f(x) {
+      return true
+    }
+  }
+  return false
+}
+
+fn sum_by(xs, f) {
+  let t = 0
+  for x in xs {
+    t = t + f(x)
+  }
+  return t
+}
+
+fn max_by(xs, f)
+  requires len(xs) > 0
+{
+  let best = xs[0]
+  let best_k = f(best)
+  let i = 1
+  while i < len(xs) {
+    let k = f(xs[i])
+    if k > best_k {
+      best = xs[i]
+      best_k = k
+    }
+    i = i + 1
+  }
+  return best
+}
+
+fn index_of(xs, v) {
+  let i = 0
+  while i < len(xs) {
+    if xs[i] == v {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn flatten_deep(xs) {
+  let out = []
+  for x in xs {
+    if type_of(x) == "list" {
+      for y in flatten_deep(x) {
+        push(out, y)
+      }
+    } else {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn sort_with(xs, cmp) {
+  let n = len(xs)
+  let src = []
+  let dst = []
+  for x in xs {
+    push(src, x)
+    push(dst, x)
+  }
+  if n < 2 {
+    return src
+  }
+  let width = 1
+  while width < n {
+    let lo = 0
+    while lo < n {
+      let mid = lo + width
+      if mid > n {
+        mid = n
+      }
+      let hi = lo + 2 * width
+      if hi > n {
+        hi = n
+      }
+      let i = lo
+      let j = mid
+      let k = lo
+      while k < hi {
+        if j >= hi or (i < mid and not cmp(src[j], src[i])) {
+          dst[k] = src[i]
+          i = i + 1
+        } else {
+          dst[k] = src[j]
+          j = j + 1
+        }
+        k = k + 1
+      }
+      lo = lo + 2 * width
+    }
+    let t = src
+    src = dst
+    dst = t
+    width = width * 2
+  }
+  return src
+}
+
+fn frequencies(xs) {
+  let rec = {}
+  for x in xs {
+    let k = _key_text(x)
+    if _has_key(rec, k) {
+      rec[k] = rec[k] + 1
+    } else {
+      rec[k] = 1
+    }
+  }
+  return rec
+}
+
+fn _double(x) {
+  return x * 2
+}
+
+fn _is_even(x) {
+  return x % 2 == 0
+}
+
+fn _add(a, b) {
+  return a + b
+}
+
+fn _big(x) {
+  return x > 2
+}
+
+fn _small(x) {
+  return x < 3
+}
+
+fn _word_len(s) {
+  return len(s)
+}
+
+fn _mod3(x) {
+  return x % 3
+}
+
+fn _first(s) {
+  return s[0]
+}
+
+fn _amount(r) {
+  return r.amount
+}
+
+fn _ident(x) {
+  return x
+}
+
+fn _longer(a, b) {
+  return len(a) > len(b)
+}
+
+fn _less(a, b) {
+  return a < b
+}
+
+example "lists at work" {
+  check join(map([1, 2, 3], _double), ",") == "2,4,6"
+  check join(filter([1, 2, 3, 4, 5, 6], _is_even), ",") == "2,4,6"
+  check fold([1, 2, 3, 4], 0, _add) == 10
+  check find([5, 8, 13], _big) == 5
+  check type_of(find([1, 2], _big)) == "nothing"
+  check has([3, 1, 4], 4) == true
+  check has([3, 1, 4], 9) == false
+  check sum([10, 20, 30]) == 60
+  check join(reversed([1, 2, 3]), ",") == "3,2,1"
+  check join(unique([2, 2, 1, 3, 1]), ",") == "2,1,3"
+  check join(sort([5, 1, 4, 1, 3]), ",") == "1,1,3,4,5"
+  check join(take([1, 2, 3, 4], 2), ",") == "1,2"
+  check join(drop([1, 2, 3, 4], 2), ",") == "3,4"
+}
+
+example "lists grown" {
+  check len(zip([1, 2, 3], [9, 8])) == 2
+  check zip([1, 2], ["a", "b"])[0][1] == "a"
+  check zip([1, 2], ["a", "b"])[1][0] == 2
+  check len(zip([], [1])) == 0
+  check enumerate(["a", "b"])[0][0] == 0
+  check enumerate(["a", "b"])[1][0] == 1
+  check enumerate(["a", "b"])[1][1] == "b"
+  check len(chunk([1, 2, 3, 4, 5], 2)) == 3
+  check join(chunk([1, 2, 3, 4, 5], 2)[0], ",") == "1,2"
+  check join(chunk([1, 2, 3, 4, 5], 2)[2], ",") == "5"
+  check join(chunk([1, 2, 3], 5)[0], ",") == "1,2,3"
+  check len(chunk([], 3)) == 0
+  check join(flatten([[1, 2], [3], []]), ",") == "1,2,3"
+  check join(flatten([]), ",") == ""
+  check join(partition([1, 2, 3, 4], _is_even)[0], ",") == "2,4"
+  check join(partition([1, 2, 3, 4], _is_even)[1], ",") == "1,3"
+  check join(take_while([1, 2, 3, 1], _small), ",") == "1,2"
+  check join(take_while([5, 1], _small), ",") == ""
+  check join(drop_while([1, 2, 3, 1], _small), ",") == "3,1"
+  check join(drop_while([1, 2], _small), ",") == ""
+  check join(sort_by(["pear", "fig", "apple"], _word_len), ",") == "fig,pear,apple"
+  check join(sort_by([7, 3, 5, 9], _mod3), ",") == "3,9,7,5"
+  check index_by(["apple", "avocado", "banana"], _first)["a"] == "avocado"
+  check index_by(["apple", "avocado", "banana"], _first)["b"] == "banana"
+  check join(group_by([1, 2, 3, 4, 5, 6, 7], _mod3)["0"], ",") == "3,6"
+  check join(group_by([1, 2, 3, 4, 5, 6, 7], _mod3)["1"], ",") == "1,4,7"
+  check join(group_by([1, 2, 3, 4, 5, 6, 7], _mod3)["2"], ",") == "2,5"
+  check join(group_by(["a", "bb", "c", "dd"], _word_len)["1"], ",") == "a,c"
+  check join(group_by(["a", "bb", "c", "dd"], _word_len)["2"], ",") == "bb,dd"
+}
+
+example "lists by demand" {
+  check count_if([1, 2, 3, 4, 5, 6], _is_even) == 3
+  check count_if([1, 3, 5], _is_even) == 0
+  check count_if([], _is_even) == 0
+  check any([1, 3, 4], _is_even) == true
+  check any([1, 3, 5], _is_even) == false
+  check any([], _is_even) == false
+  check sum_by([1, 2, 3, 4], _double) == 20
+  check sum_by([{amount: 10}, {amount: 20}, {amount: 7}], _amount) == 37
+  check sum_by([], _amount) == 0
+  check max_by([3, 9, 5], _ident) == 9
+  check max_by([{name: "a", amount: 10}, {name: "b", amount: 25}, {name: "c", amount: 25}], _amount).name == "b"
+  check max_by(["pear", "fig", "apple"], _word_len) == "apple"
+  check max_by([7], _ident) == 7
+  check index_of([10, 20, 30], 20) == 1
+  check index_of([10, 20, 30], 99) == -1
+  check index_of(["a", "b", "a"], "a") == 0
+  check index_of([], 1) == -1
+}
+
+example "lists breadth" {
+  check join(flatten_deep([1, [2, [3, [4]], 5]]), ",") == "1,2,3,4,5"
+  check join(flatten_deep([]), ",") == ""
+  check join(flatten_deep([[], [[]]]), ",") == ""
+  check join(sort_with(["pear", "fig", "apple"], _longer), ",") == "apple,pear,fig"
+  check join(sort_with([3, 1, 2], _less), ",") == "1,2,3"
+  check frequencies(["a", "b", "a"])["a"] == 2
+  check frequencies(["a", "b", "a"])["b"] == 1
+  check frequencies([1, 2, 1])["1"] == 2
+  check len(keys(frequencies([]))) == 0
+}

@@ -1,0 +1,18 @@
+# Discovery — the asking side. No grants at all: asking the
+# directory who offers something is a free read, like checking
+# a signature. The answer comes only from verified, current
+# listings — a tampered listing, a forged one, a superseded
+# one, a withdrawn one: none of them has a voice here. Each
+# answer carries the lister's identity (the key itself, ready
+# to hand to deal_offer) and its trust standing, counted from
+# other programs' verdicts — the lister's own voice excluded.
+
+let sellers = discover("templates")
+for s in sellers {
+  print s.name + " (" + s.by + ") — standing " + s.standing + " — at " + s.endpoint
+  print "  deal with them at key: " + s.key
+}
+print "found " + len(sellers) + " template seller(s)"
+
+let everyone = directory()
+print "the whole directory: " + len(everyone) + " program(s) listed"

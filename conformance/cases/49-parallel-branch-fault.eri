@@ -1,0 +1,18 @@
+grant money
+budget money 100
+let r = parallel {
+  branch {
+    pay(10, "a")
+    print "one"
+    return 1
+  }
+  branch {
+    let x = 1 / 0
+    return 2
+  }
+  branch {
+    print "three"
+    return 3
+  }
+}
+print r

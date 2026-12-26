@@ -1,0 +1,6 @@
+fn f(x)
+ ensures result > 100
+{
+ return x
+}
+print f(3)

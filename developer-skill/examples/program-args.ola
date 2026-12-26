@@ -1,0 +1,4 @@
+let a = program_args()
+print "argc=" + len(a)
+let i = 0
+while i < len(a) { print "arg: " + a[i]; i = i + 1 }

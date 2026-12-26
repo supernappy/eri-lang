@@ -1,0 +1,610 @@
+# std/regex — a small, honest pattern engine, written in Eri.
+# Born in the v2.2 breadth growth (Eri improvements item 6).
+#
+# Eri has no pattern builtin, so this module IS the engine: a
+# recursive-descent parser turns a pattern into terms, and a
+# backtracking matcher enumerates the ways the terms can match,
+# leftmost first, greedy quantifiers first — the order working
+# programmers expect from a regex.
+#
+# THE LANGUAGE IT SPEAKS: literal characters; `.` (any character
+# except newline); character classes `[...]` with ranges
+# (`[a-z]`), negation (`[^...]`) and escapes inside; the escapes
+# \d \D \w \W \s \S (ASCII classes), \n \t, and any escaped
+# punctuation as itself; anchors `^` (start of text) and `$`
+# (end of text); greedy quantifiers `*`, `+`, `?`, `{n}`, `{n,}`,
+# `{n,m}`; capturing groups `(...)`; alternation `|` inside a
+# pattern or a group. In a replacement text, `$1`..`$9` name the
+# groups and `$$` is a literal dollar.
+#
+# THE LIMITS, NAMED: no backreferences, no lazy quantifiers, no
+# lookahead or lookbehind, no word-boundary anchor, no flags,
+# no Unicode classes (\d is 0-9, \w is [A-Za-z0-9_], \s is
+# space/tab/newline — ASCII only). The matcher is a plain
+# backtracker: a hostile pattern against a hostile text can
+# take exponential time — there is NO catastrophic-backtracking
+# protection here, and this module does not claim one. Group
+# numbers follow opening-parenthesis order; a group that did
+# not take part reads as nothing in the groups list.
+#
+# A match is a record {matched, start, end, text, groups}:
+# start/end are character positions (end is one past the last
+# matched character), text is the matched slice, groups the
+# captured slices in group order. No match is the record
+# {matched: false, start: -1, end: -1, text: "", groups: []} —
+# a value, never a fault; a MALFORMED pattern is a fault that
+# names the problem.
+
+fn _fail(msg)
+  requires false
+{
+  return msg
+}
+
+fn _nil() {
+}
+
+fn _sub(s, a, b) {
+  let out = ""
+  let i = a
+  while i < b {
+    out = out + s[i]
+    i = i + 1
+  }
+  return out
+}
+
+fn _is_digit(ch) {
+  return ch >= "0" and ch <= "9"
+}
+
+fn _digit_val(ch) {
+  let ds = "0123456789"
+  let i = 0
+  while i < 10 {
+    if ds[i] == ch {
+      return i
+    }
+    i = i + 1
+  }
+  return 0
+}
+
+# ---------- parsing ----------
+# A pattern parses to a list of alternatives; an alternative is
+# a list of terms {atom, lo, hi} (hi == -1 means no upper bound).
+# An atom is {t: "lit", c} | {t: "any"} | {t: "class", neg,
+# items: [[lo, hi], ...]} | {t: "grp", idx, alts} | {t: "bol"}
+# | {t: "eol"}. The parse state is a record {p, i, n} — pattern,
+# position, group count so far — threaded through the descent.
+
+fn _peek(st) {
+  if st.i < len(st.p) {
+    return st.p[st.i]
+  }
+  return ""
+}
+
+fn _class_items(kind) {
+  if kind == "d" {
+    return [["0", "9"]]
+  }
+  if kind == "w" {
+    return [["a", "z"], ["A", "Z"], ["0", "9"], ["_", "_"]]
+  }
+  return [[" ", " "], ["\t", "\t"], ["\n", "\n"]]
+}
+
+fn _escape_atom(st) {
+  # st.i is just past the backslash
+  if st.i >= len(st.p) {
+    return _fail("pattern ends with a bare backslash")
+  }
+  let c = st.p[st.i]
+  st.i = st.i + 1
+  if c == "d" or c == "w" or c == "s" {
+    return {t: "class", neg: false, items: _class_items(c)}
+  }
+  if c == "D" or c == "W" or c == "S" {
+    return {t: "class", neg: true, items: _class_items(lower(c))}
+  }
+  if c == "n" {
+    return {t: "lit", c: "\n"}
+  }
+  if c == "t" {
+    return {t: "lit", c: "\t"}
+  }
+  return {t: "lit", c: c}
+}
+
+fn _class_char(st) {
+  # one class member character, escapes resolved; returns text
+  if st.p[st.i] == "\\" {
+    st.i = st.i + 1
+    if st.i >= len(st.p) {
+      return _fail("pattern ends with a bare backslash in a class")
+    }
+    let c = st.p[st.i]
+    st.i = st.i + 1
+    if c == "n" {
+      return "\n"
+    }
+    if c == "t" {
+      return "\t"
+    }
+    return c
+  }
+  let c = st.p[st.i]
+  st.i = st.i + 1
+  return c
+}
+
+fn _parse_class(st) {
+  # st.i is just past '['
+  let neg = false
+  if _peek(st) == "^" {
+    neg = true
+    st.i = st.i + 1
+  }
+  let items = []
+  let first = true
+  while true {
+    if st.i >= len(st.p) {
+      return _fail("unterminated character class in pattern")
+    }
+    if st.p[st.i] == "]" and not first {
+      st.i = st.i + 1
+      return {t: "class", neg: neg, items: items}
+    }
+    first = false
+    # an escape class inside [...] contributes its whole set
+    if st.p[st.i] == "\\" and st.i + 1 < len(st.p) and (st.p[st.i + 1] == "d" or st.p[st.i + 1] == "w" or st.p[st.i + 1] == "s") {
+      let kind = st.p[st.i + 1]
+      st.i = st.i + 2
+      for pr in _class_items(kind) {
+        push(items, pr)
+      }
+    } else {
+      let lo = _class_char(st)
+      if _peek(st) == "-" and st.i + 1 < len(st.p) and st.p[st.i + 1] != "]" {
+        st.i = st.i + 1
+        let hi = _class_char(st)
+        push(items, [lo, hi])
+      } else {
+        push(items, [lo, lo])
+      }
+    }
+  }
+  return _fail("unterminated character class in pattern")
+}
+
+fn _parse_atom(st) {
+  let c = st.p[st.i]
+  if c == "(" {
+    st.i = st.i + 1
+    st.n = st.n + 1
+    let idx = st.n
+    let alts = _parse_alt(st)
+    if _peek(st) != ")" {
+      return _fail("unterminated group in pattern")
+    }
+    st.i = st.i + 1
+    return {t: "grp", idx: idx, alts: alts}
+  }
+  if c == "[" {
+    st.i = st.i + 1
+    return _parse_class(st)
+  }
+  if c == "." {
+    st.i = st.i + 1
+    return {t: "any"}
+  }
+  if c == "^" {
+    st.i = st.i + 1
+    return {t: "bol"}
+  }
+  if c == "$" {
+    st.i = st.i + 1
+    return {t: "eol"}
+  }
+  if c == "\\" {
+    st.i = st.i + 1
+    return _escape_atom(st)
+  }
+  st.i = st.i + 1
+  return {t: "lit", c: c}
+}
+
+fn _parse_number(st) {
+  let v = 0
+  while st.i < len(st.p) and _is_digit(st.p[st.i]) {
+    v = v * 10 + _digit_val(st.p[st.i])
+    st.i = st.i + 1
+  }
+  return v
+}
+
+fn _quantifier(st, atom) {
+  if st.i >= len(st.p) {
+    return {atom: atom, lo: 1, hi: 1}
+  }
+  let c = st.p[st.i]
+  if c == "*" {
+    st.i = st.i + 1
+    return {atom: atom, lo: 0, hi: -1}
+  }
+  if c == "+" {
+    st.i = st.i + 1
+    return {atom: atom, lo: 1, hi: -1}
+  }
+  if c == "?" {
+    st.i = st.i + 1
+    return {atom: atom, lo: 0, hi: 1}
+  }
+  if c == "{" {
+    let save = st.i
+    st.i = st.i + 1
+    if st.i < len(st.p) and _is_digit(st.p[st.i]) {
+      let lo = _parse_number(st)
+      if _peek(st) == "}" {
+        st.i = st.i + 1
+        return {atom: atom, lo: lo, hi: lo}
+      }
+      if _peek(st) == "," {
+        st.i = st.i + 1
+        if _peek(st) == "}" {
+          st.i = st.i + 1
+          return {atom: atom, lo: lo, hi: -1}
+        }
+        let hi = _parse_number(st)
+        if _peek(st) == "}" {
+          st.i = st.i + 1
+          return {atom: atom, lo: lo, hi: hi}
+        }
+      }
+    }
+    st.i = save
+    return {atom: atom, lo: 1, hi: 1}
+  }
+  return {atom: atom, lo: 1, hi: 1}
+}
+
+fn _parse_seq(st) {
+  let terms = []
+  while st.i < len(st.p) {
+    let c = st.p[st.i]
+    if c == "|" or c == ")" {
+      return terms
+    }
+    let atom = _parse_atom(st)
+    push(terms, _quantifier(st, atom))
+  }
+  return terms
+}
+
+fn _parse_alt(st) {
+  let alts = []
+  push(alts, _parse_seq(st))
+  while _peek(st) == "|" {
+    st.i = st.i + 1
+    push(alts, _parse_seq(st))
+  }
+  return alts
+}
+
+fn _parse(pat) {
+  let st = {p: pat, i: 0, n: 0}
+  let alts = _parse_alt(st)
+  if st.i < len(st.p) {
+    return _fail("unmatched ')' in pattern")
+  }
+  return {alts: alts, n: st.n}
+}
+
+# ---------- matching ----------
+# The matcher returns LISTS of possible outcomes {pos, caps} —
+# every way a term sequence can match, greediest first — so
+# backtracking is just trying the next outcome on the list.
+
+fn _in_class(atom, c) {
+  let inside = false
+  for pr in atom.items {
+    if c >= pr[0] and c <= pr[1] {
+      inside = true
+    }
+  }
+  if atom.neg {
+    return not inside
+  }
+  return inside
+}
+
+fn _match_atom(atom, s, pos, caps) {
+  let out = []
+  if atom.t == "lit" {
+    if pos < len(s) and s[pos] == atom.c {
+      push(out, {pos: pos + 1, caps: caps})
+    }
+    return out
+  }
+  if atom.t == "any" {
+    if pos < len(s) and s[pos] != "\n" {
+      push(out, {pos: pos + 1, caps: caps})
+    }
+    return out
+  }
+  if atom.t == "class" {
+    if pos < len(s) and _in_class(atom, s[pos]) {
+      push(out, {pos: pos + 1, caps: caps})
+    }
+    return out
+  }
+  if atom.t == "bol" {
+    if pos == 0 {
+      push(out, {pos: pos, caps: caps})
+    }
+    return out
+  }
+  if atom.t == "eol" {
+    if pos == len(s) {
+      push(out, {pos: pos, caps: caps})
+    }
+    return out
+  }
+  # a group: each alternative's full match, with the capture set
+  for alt in atom.alts {
+    let rs = _match_seq(alt, 0, s, pos, caps)
+    for r in rs {
+      let caps2 = []
+      for cv in caps {
+        push(caps2, cv)
+      }
+      caps2[atom.idx] = _sub(s, pos, r.pos)
+      push(out, {pos: r.pos, caps: caps2})
+    }
+  }
+  return out
+}
+
+fn _match_seq(terms, ti, s, pos, caps) {
+  if ti >= len(terms) {
+    return [{pos: pos, caps: caps}]
+  }
+  let term = terms[ti]
+  # by_count[k] is the list of states after exactly k repetitions
+  let by_count = []
+  push(by_count, [{pos: pos, caps: caps}])
+  let frontier = by_count[0]
+  let cap = term.hi
+  if cap == -1 {
+    cap = len(s) - pos + 2
+  }
+  let reps = 0
+  while reps < cap {
+    let next = []
+    for st in frontier {
+      for r in _match_atom(term.atom, s, st.pos, st.caps) {
+        push(next, r)
+      }
+    }
+    if len(next) == 0 {
+      reps = cap
+    } else {
+      reps = reps + 1
+      push(by_count, next)
+      frontier = next
+    }
+  }
+  # greediest first: try the largest repetition count first
+  let out = []
+  let count = len(by_count) - 1
+  while count >= term.lo {
+    for st in by_count[count] {
+      for r in _match_seq(terms, ti + 1, s, st.pos, st.caps) {
+        push(out, r)
+      }
+    }
+    count = count - 1
+  }
+  return out
+}
+
+fn _fresh_caps(n) {
+  let caps = []
+  let i = 0
+  while i <= n {
+    push(caps, _nil())
+    i = i + 1
+  }
+  return caps
+}
+
+fn _search_from(parsed, s, from) {
+  let start = from
+  while start <= len(s) {
+    for alt in parsed.alts {
+      let rs = _match_seq(alt, 0, s, start, _fresh_caps(parsed.n))
+      if len(rs) > 0 {
+        let r = rs[0]
+        let caps = r.caps
+        caps[0] = _sub(s, start, r.pos)
+        let groups = []
+        let gi = 1
+        while gi <= parsed.n {
+          push(groups, caps[gi])
+          gi = gi + 1
+        }
+        return {matched: true, start: start, end: r.pos, text: caps[0], groups: groups}
+      }
+    }
+    start = start + 1
+  }
+  return {matched: false, start: -1, end: -1, text: "", groups: []}
+}
+
+# ---------- the shelf ----------
+
+fn search(s, pat) {
+  return _search_from(_parse(pat), s, 0)
+}
+
+fn test(s, pat) {
+  return search(s, pat).matched
+}
+
+fn match(s, pat) {
+  let parsed = _parse(pat)
+  for alt in parsed.alts {
+    let rs = _match_seq(alt, 0, s, 0, _fresh_caps(parsed.n))
+    if len(rs) > 0 {
+      let r = rs[0]
+      let caps = r.caps
+      caps[0] = _sub(s, 0, r.pos)
+      let groups = []
+      let gi = 1
+      while gi <= parsed.n {
+        push(groups, caps[gi])
+        gi = gi + 1
+      }
+      return {matched: true, start: 0, end: r.pos, text: caps[0], groups: groups}
+    }
+  }
+  return {matched: false, start: -1, end: -1, text: "", groups: []}
+}
+
+fn full_match(s, pat) {
+  let parsed = _parse(pat)
+  for alt in parsed.alts {
+    let rs = _match_seq(alt, 0, s, 0, _fresh_caps(parsed.n))
+    for r in rs {
+      if r.pos == len(s) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+fn find_all(s, pat) {
+  let parsed = _parse(pat)
+  let out = []
+  let from = 0
+  while from <= len(s) {
+    let m = _search_from(parsed, s, from)
+    if not m.matched {
+      return out
+    }
+    push(out, m)
+    if m.end > m.start {
+      from = m.end
+    } else {
+      from = m.end + 1
+    }
+  }
+  return out
+}
+
+fn split(s, pat) {
+  let parsed = _parse(pat)
+  let out = []
+  let last = 0
+  let from = 0
+  while from <= len(s) {
+    let m = _search_from(parsed, s, from)
+    if not m.matched {
+      push(out, _sub(s, last, len(s)))
+      return out
+    }
+    if m.end == m.start {
+      from = m.end + 1
+    } else {
+      push(out, _sub(s, last, m.start))
+      last = m.end
+      from = m.end
+    }
+  }
+  push(out, _sub(s, last, len(s)))
+  return out
+}
+
+fn _expand(repl, m) {
+  let out = ""
+  let i = 0
+  while i < len(repl) {
+    let c = repl[i]
+    if c == "$" and i + 1 < len(repl) {
+      let d = repl[i + 1]
+      if d == "$" {
+        out = out + "$"
+        i = i + 2
+      } else {
+        if _is_digit(d) and _digit_val(d) >= 1 and _digit_val(d) <= len(m.groups) {
+          let g = m.groups[_digit_val(d) - 1]
+          if type_of(g) != "nothing" {
+            out = out + g
+          }
+          i = i + 2
+        } else {
+          out = out + c
+          i = i + 1
+        }
+      }
+    } else {
+      out = out + c
+      i = i + 1
+    }
+  }
+  return out
+}
+
+fn replace(s, pat, repl) {
+  let parsed = _parse(pat)
+  let out = ""
+  let last = 0
+  let from = 0
+  while from <= len(s) {
+    let m = _search_from(parsed, s, from)
+    if not m.matched {
+      return out + _sub(s, last, len(s))
+    }
+    out = out + _sub(s, last, m.start) + _expand(repl, m)
+    last = m.end
+    if m.end == m.start {
+      if m.end < len(s) {
+        out = out + s[m.end]
+        last = m.end + 1
+      }
+      from = m.end + 1
+    } else {
+      from = m.end
+    }
+  }
+  return out + _sub(s, last, len(s))
+}
+
+example "regex at work" {
+  check test("hello world", "o w") == true
+  check test("abc", "^b") == false
+  check test("abc", "c$") == true
+  check search("abc123def", "[0-9]+").text == "123"
+  check search("abc123def", "[0-9]+").start == 3
+  check search("2026-12-22", "([0-9]+)-([0-9]+)-([0-9]+)").groups[0] == "2026"
+  check search("2026-12-22", "([0-9]+)-([0-9]+)-([0-9]+)").groups[2] == "22"
+  check full_match("aaa", "a*") == true
+  check full_match("aab", "a*") == false
+  check full_match("aaa", "a{2,3}") == true
+  check full_match("a", "a{2,3}") == false
+  check len(find_all("a1 b22 c333", "[a-z][0-9]+")) == 3
+  check find_all("a1 b22 c333", "[a-z][0-9]+")[1].text == "b22"
+  check join(split("a1b22c", "[0-9]+"), "|") == "a|b|c"
+  check replace("hello world", "o", "0") == "hell0 w0rld"
+  check replace("2026-12-22", "([0-9]+)-([0-9]+)-([0-9]+)", "$3/$2/$1") == "22/12/2026"
+  check search("color colour", "colou?r").text == "color"
+  check search("hotdog", "cat|dog").text == "dog"
+  check search("123abc", "[^0-9]+").text == "abc"
+  check search("axc", "a.c").text == "axc"
+  check search("abc123", "[a-z]+[0-9]+").text == "abc123"
+  check search("xyz", "[0-9]+").matched == false
+  check match("abc", "ab").text == "ab"
+  check match("abc", "bc").matched == false
+}

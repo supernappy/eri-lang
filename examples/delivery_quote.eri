@@ -1,0 +1,59 @@
+# Delivery Quote — a frontend program (stone #31, v1.21).
+#
+# The whole interactive logic of frontend/delivery.html lives in
+# this file: it declares the page's elements, binds their events,
+# and answers them. The page itself is only the declared markup
+# plus the compiled form of this program (see olafront.py).
+#
+# Pricing shape (Sent. delivery, stated in FRONTEND-REPORT.md):
+#   miles are whole miles, 0..30 — past 30 the run is refused
+#   0..5 miles    1199 cents flat (the $11.99 floor)
+#   6..15 miles   1199 + 150 per mile past 5
+#   16..30 miles  2699 + 200 per mile past 15
+#
+# The floor and the range are not advice, they are the vow on
+# quote_cents(): a quote below 1199 cents or past 30 miles cannot
+# be produced, so it cannot be shown, so it cannot be submitted.
+# When the vow refuses, the bridge leaves the page standing and
+# writes the refusal into #dom-error (see olafront.py / olac.py).
+
+grant dom
+
+dom_declare("#miles", "input")
+dom_declare("#quote-btn", "button")
+dom_declare("#miles-form", "form")
+dom_declare("#result", "output")
+dom_declare("#submitted", "output")
+dom_declare("#dom-error", "output")
+
+fn quote_cents(miles)
+  requires miles >= 0 and miles <= 30
+  ensures result >= 1199
+{
+  if miles <= 5 {
+    return 1199
+  }
+  if miles <= 15 {
+    return 1199 + (miles - 5) * 150
+  }
+  return 2699 + (miles - 15) * 200
+}
+
+fn show_quote(event) {
+  let miles = to_number(dom_value("#miles"))
+  let cents = quote_cents(miles)
+  dom_set_text("#result", "Delivery quote: $" + (cents / 100) + " for " + miles + " mile(s)")
+  dom_show("#result")
+  dom_add_class("#result", "ok")
+  dom_set_text("#submitted", "Ready to submit: $" + (cents / 100))
+  return cents
+}
+
+dom_on("#quote-btn", "click", show_quote)
+dom_on("#miles-form", "submit", show_quote)
+dom_on("#miles", "input", show_quote)
+
+dom_hide("#result")
+dom_set_text("#result", "No quote yet")
+dom_set_text("#submitted", "Nothing submitted")
+print "delivery quote frontend ready"

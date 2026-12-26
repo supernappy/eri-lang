@@ -1,0 +1,42 @@
+# Ola v0.3 — a small shop run, end to end.
+# Real data, a real fetch, a real payment — and a receipt chain
+# that testifies about everything the program did.
+
+grant net money
+
+fn total_for(orders)
+  requires len(orders) > 0
+  ensures result >= 0
+{
+  let t = 0
+  for o in orders {
+    t = t + o.price * o.qty
+  }
+  return t
+}
+
+example "totals add up" {
+  check total_for([{item: "Mug", price: 10, qty: 2}]) == 20
+  check total_for([{item: "Cake", price: 48, qty: 1}]) == 48
+}
+
+let page = fetch("https://example.com")
+if contains(page, "Example Domain") {
+  print "fetched the live web — allowed under grant net"
+}
+
+let orders = [
+  {item: "Morning Bouquet", price: 35, qty: 1},
+  {item: "Sourdough & Jam Box", price: 24, qty: 2}
+]
+
+for o in orders {
+  print "  " + o.item + " x" + o.qty + " — $" + (o.price * o.qty)
+}
+
+let due = total_for(orders)
+print "total due: $" + due
+
+pay(due, "Juniper & Rye")
+print "paid under grant money"
+print "the run's receipts are chained — run verify and try rewriting one"

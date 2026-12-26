@@ -1,0 +1,25 @@
+# Ola v0.2 — a bank function that cannot break its word.
+# The program declares the power it needs, the function states its vow,
+# and the examples live in the same file as the code.
+
+grant money
+
+fn withdraw(balance, amount)
+  requires amount > 0 and amount <= balance
+  ensures result == balance - amount
+{
+  return balance - amount
+}
+
+example "withdraw keeps its vow" {
+  check withdraw(100, 30) == 70
+  check withdraw(50, 50) == 0
+  check withdraw(200, 1) == 199
+}
+
+let my_balance = 500
+my_balance = withdraw(my_balance, 120)
+print "balance after withdrawing 120: " + my_balance
+
+pay(120, "Glowhaus Skincare")
+print "paid out under grant money — the runtime allowed it"

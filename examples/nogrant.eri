@@ -1,0 +1,7 @@
+# The refusal: this program tries to move money without ever
+# declaring the power. The runtime says no before anything happens.
+
+let amount = 75
+print "attempting to pay without a grant..."
+pay(amount, "Someone")
+print "this line never prints"

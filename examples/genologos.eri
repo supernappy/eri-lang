@@ -1,0 +1,17 @@
+# Ola v1.3 — Genologos: a program that scatters another program
+# into encrypted fragments and reassembles it, under grants.
+# Scatter and assembly are powers: gated by grants, written into
+# the receipt chain, and testified-not-repeated under replay.
+# The fragments half is published to the fragments collection,
+# where sync can carry it down the road as noise; the template
+# half never leaves this machine.
+
+grant files identity
+
+let parts = scatter("examples/fib.ola")
+print "scattered fib.ola — fragments (publishable): " + parts.fragments
+print "template (keep secret): " + parts.template
+
+let src = assemble(parts.fragments, parts.template)
+print "assembled " + len(src) + " chars of source back from noise"
+print "what was inherited was the means of reorganizing"

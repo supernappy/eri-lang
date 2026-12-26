@@ -1,0 +1,58 @@
+# Training (v1.18, stone #28) — a network LEARNS in Ola.
+# Reverse-mode autograd over the tensor verbs, an SGD step,
+# and the XOR problem trained end to end: the four patterns
+# no single layer can separate, learned by a 2 -> 8 -> 2
+# network with a relu hidden layer and a cross-entropy loss.
+#
+# The initial weights are trand with fixed seeds, so the run
+# is reproducible to the last bit — and so is its testimony:
+# every forward verb, every gradient and every step seals
+# its own receipt, and the chain head names the whole
+# training run. Same program, same chain, in every home.
+
+let x = tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+let y = tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 1.0], [1.0, 0.0]])
+
+let w1 = (trand([2, 8], 7) - 0.5) * 2.0
+let b1 = zeros([8])
+let w2 = (trand([8, 2], 13) - 0.5) * 2.0
+let b2 = zeros([2])
+
+let step = 0
+while step <= 400 {
+  let hidden = relu(matmul(x, w1) + b1)
+  let logits = matmul(hidden, w2) + b2
+  let loss = cross_entropy(logits, y)
+  if step % 100 == 0 {
+    print "step " + step + " loss " + tat(loss, [0])
+  }
+  if step < 400 {
+    let grads = gradients(loss, [w1, b1, w2, b2])
+    let next = sgd_step([w1, b1, w2, b2], grads, 0.5)
+    w1 = next[0]
+    b1 = next[1]
+    w2 = next[2]
+    b2 = next[3]
+  }
+  step = step + 1
+}
+
+let probs = softmax(matmul(relu(matmul(x, w1) + b1), w2) + b2)
+print "P(class 0 | 0,0) = " + tat(probs, [0, 0])
+print "P(class 1 | 0,1) = " + tat(probs, [1, 1])
+print "P(class 1 | 1,0) = " + tat(probs, [2, 1])
+print "P(class 0 | 1,1) = " + tat(probs, [3, 0])
+
+example "one step of learning lowers the loss" {
+  let ex = tensor([[0.0, 1.0], [1.0, 0.0]])
+  let ey = tensor([[0.0, 1.0], [1.0, 0.0]])
+  let ew = tensor([[0.1, -0.2], [0.3, 0.05]])
+  let eb = tensor([0.0, 0.0])
+  let before = cross_entropy(matmul(ex, ew) + eb, ey)
+  let g = gradients(before, [ew, eb])
+  let stepped = sgd_step([ew, eb], g, 0.5)
+  let after = cross_entropy(matmul(ex, stepped[0]) + stepped[1], ey)
+  check tat(after, [0]) < tat(before, [0])
+  check tat(tlog(tensor([1.0])), [0]) == 0.0
+  check tshape(g[0]) == [2, 2]
+}

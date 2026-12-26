@@ -1,0 +1,4 @@
+import "std/math"
+import "std/text"
+print math.clamp(15, 0, 10)
+print text.shout("ola")

@@ -1,0 +1,51 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "vow",
+  "detail": "tip_amount requires held",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "e9d8655fd129edeb6d28e0ebb509bec1c5176746b1045d7ba32b6653cfd0e717"
+ },
+ {
+  "i": 2,
+  "kind": "vow",
+  "detail": "tip_amount ensures held",
+  "prev": "e9d8655fd129edeb6d28e0ebb509bec1c5176746b1045d7ba32b6653cfd0e717",
+  "hash": "4ae57a55c86a4c56e09d3e8650d9853323c0fa350e7a5addf5db7be2a0c42714"
+ },
+ {
+  "i": 3,
+  "kind": "vow",
+  "detail": "split requires held",
+  "prev": "4ae57a55c86a4c56e09d3e8650d9853323c0fa350e7a5addf5db7be2a0c42714",
+  "hash": "43af282b4cdac7f2c564531cf4b3dbb15019f87acc6e3c88b0c49da4116e6e59"
+ },
+ {
+  "i": 4,
+  "kind": "vow",
+  "detail": "split ensures held",
+  "prev": "43af282b4cdac7f2c564531cf4b3dbb15019f87acc6e3c88b0c49da4116e6e59",
+  "hash": "854b88f96b5f1c1a0734110f55f5c3e92858dd580209540ddc4104f3f9d45751"
+ },
+ {
+  "i": 5,
+  "kind": "power",
+  "detail": "pay 101.4 to Juniper & Rye",
+  "prev": "854b88f96b5f1c1a0734110f55f5c3e92858dd580209540ddc4104f3f9d45751",
+  "hash": "e1a650680bf5c56661bfc51baa48a0b931947733295278cb606429c89fbc4371"
+ },
+ {
+  "i": 6,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "e1a650680bf5c56661bfc51baa48a0b931947733295278cb606429c89fbc4371",
+  "hash": "4e6fa56c809278f46a012258033ab195ef126223de23a88099de710f7561a9f6"
+ }
+]

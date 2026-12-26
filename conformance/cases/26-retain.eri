@@ -1,0 +1,8 @@
+grant money
+retain segment 3 window 6
+pay(1, "a")
+pay(2, "b")
+pay(3, "c")
+pay(4, "d")
+pay(5, "e")
+print "done"

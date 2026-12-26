@@ -1,0 +1,337 @@
+# std/math — the small arithmetic shelf: min, max, clamp, abs,
+# sign, powers, floor, averages. Imports std/lists for sum —
+# modules build on modules, and the shelf grows by standing on
+# itself. Averages and floors say their limits in vows: floor is
+# proven for x >= 0 (the epoch-seconds world std/time lives in),
+# and avg refuses an empty list instead of inventing a number.
+
+import "std/lists"
+
+fn min(a, b) {
+  if a < b {
+    return a
+  }
+  return b
+}
+
+fn max(a, b) {
+  if a > b {
+    return a
+  }
+  return b
+}
+
+fn clamp(x, lo, hi)
+  requires lo <= hi
+{
+  return min(max(x, lo), hi)
+}
+
+fn abs(x) {
+  if x < 0 {
+    return 0 - x
+  }
+  return x
+}
+
+fn sign(x) {
+  if x < 0 {
+    return -1
+  }
+  if x > 0 {
+    return 1
+  }
+  return 0
+}
+
+fn pow_int(base, n)
+  requires n >= 0
+{
+  let out = 1
+  let i = 0
+  while i < n {
+    out = out * base
+    i = i + 1
+  }
+  return out
+}
+
+fn floor(x)
+  requires x >= 0
+{
+  return x - (x % 1)
+}
+
+fn avg(xs)
+  requires len(xs) > 0
+{
+  return lists.sum(xs) / len(xs)
+}
+
+# ---------- the wider arithmetic shelf (v2.2 breadth, item 6) ----------
+# Eri has no scalar transcendental builtins (the tensor verbs
+# are another country), so everything below is Eri arithmetic:
+# Newton iteration for sqrt, Taylor series with range reduction
+# for sin/cos/exp, the atanh series for ln. Each is a fixed
+# number of fixed operations, so the interpreter and compiled
+# JS — both IEEE-754 doubles, both evaluating in the same
+# order — land on the same double. Accuracy is the series'
+# own: about 1e-12 or better inside the ranges the examples
+# probe; this shelf does not claim libm's last-bit guarantees.
+#
+# round(x) rounds HALF AWAY FROM ZERO (2.5 -> 3, -2.5 -> -3),
+# the schoolbook rule, named because languages disagree here.
+# ceil(x) is the general ceiling; floor above stays the
+# epoch-world floor (x >= 0) it always was.
+#
+# The random shelf is a DETERMINISTIC seeded generator —
+# Park–Miller MINSTD (modulus 2^31 - 1, multiplier 48271),
+# chosen because every intermediate product stays under 2^53,
+# so the sequence is bit-identical on both backends. It is a
+# simulation-grade generator, NOT a cryptographic one, and it
+# is named rand_*, never random: there is no unseeded source
+# of chance in Eri, by design (a run must replay).
+
+let PI = 3.141592653589793
+let E = 2.718281828459045
+
+fn sqrt(x)
+  requires x >= 0
+{
+  if x == 0 {
+    return 0
+  }
+  let g = x
+  if g < 1 {
+    g = 1
+  }
+  let i = 0
+  while i < 100 {
+    g = (g + x / g) / 2
+    i = i + 1
+  }
+  return g
+}
+
+fn gcd(a, b) {
+  let x = abs(a)
+  let y = abs(b)
+  while y != 0 {
+    let t = x % y
+    x = y
+    y = t
+  }
+  return x
+}
+
+fn lcm(a, b) {
+  if a == 0 or b == 0 {
+    return 0
+  }
+  return abs(a * b) / gcd(a, b)
+}
+
+fn round(x) {
+  if x >= 0 {
+    return floor(x + 0.5)
+  }
+  return 0 - floor(0 - x + 0.5)
+}
+
+fn ceil(x) {
+  if x >= 0 {
+    if x == floor(x) {
+      return x
+    }
+    return floor(x) + 1
+  }
+  return 0 - floor(0 - x)
+}
+
+fn _reduce_angle(x) {
+  let tau = 2 * PI
+  let r = x % tau
+  if r > PI {
+    r = r - tau
+  }
+  return r
+}
+
+fn sin(x) {
+  if x < 0 {
+    return 0 - sin(0 - x)
+  }
+  let r = _reduce_angle(x)
+  let term = r
+  let total = r
+  let n = 1
+  while n <= 15 {
+    term = term * (0 - r * r) / ((2 * n) * (2 * n + 1))
+    total = total + term
+    n = n + 1
+  }
+  return total
+}
+
+fn cos(x) {
+  let r = _reduce_angle(abs(x))
+  let term = 1
+  let total = 1
+  let n = 1
+  while n <= 15 {
+    term = term * (0 - r * r) / ((2 * n - 1) * (2 * n))
+    total = total + term
+    n = n + 1
+  }
+  return total
+}
+
+fn tan(x) {
+  return sin(x) / cos(x)
+}
+
+fn exp(x) {
+  if x < 0 {
+    return 1 / exp(0 - x)
+  }
+  let k = 0
+  let y = x
+  while y > 0.5 {
+    y = y / 2
+    k = k + 1
+  }
+  let term = 1
+  let total = 1
+  let n = 1
+  while n <= 25 {
+    term = term * y / n
+    total = total + term
+    n = n + 1
+  }
+  let i = 0
+  while i < k {
+    total = total * total
+    i = i + 1
+  }
+  return total
+}
+
+fn _ln_series(m) {
+  # ln(m) for m in [1, 2) via the atanh series in z = (m-1)/(m+1)
+  let z = (m - 1) / (m + 1)
+  let z2 = z * z
+  let term = z
+  let total = z
+  let n = 1
+  while n <= 40 {
+    term = term * z2
+    total = total + term / (2 * n + 1)
+    n = n + 1
+  }
+  return 2 * total
+}
+
+fn _ln2() {
+  return _ln_series(2)
+}
+
+fn ln(x)
+  requires x > 0
+{
+  let m = x
+  let e = 0
+  while m >= 2 {
+    m = m / 2
+    e = e + 1
+  }
+  while m < 1 {
+    m = m * 2
+    e = e - 1
+  }
+  return _ln_series(m) + e * _ln2()
+}
+
+fn log10(x)
+  requires x > 0
+{
+  return ln(x) / ln(10)
+}
+
+fn pow(x, y)
+  requires x > 0
+{
+  return exp(y * ln(x))
+}
+
+fn rand_new(seed) {
+  let s = seed % 2147483646
+  if s <= 0 {
+    s = s + 2147483646
+  }
+  return s
+}
+
+fn rand_next(state) {
+  let s = (state * 48271) % 2147483647
+  return [s, s / 2147483647]
+}
+
+fn rand_int(state, n)
+  requires n >= 1
+{
+  let r = rand_next(state)
+  let frac = r[1]
+  let v = frac * n
+  return [r[0], v - (v % 1)]
+}
+
+example "math shelf" {
+  check min(3, 7) == 3
+  check max(3, 7) == 7
+  check clamp(15, 0, 10) == 10
+  check clamp(-5, 0, 10) == 0
+  check clamp(5, 0, 10) == 5
+  check abs(-4) == 4
+  check abs(4) == 4
+  check sign(-9) == -1
+  check sign(0) == 0
+  check sign(9) == 1
+  check pow_int(2, 10) == 1024
+  check pow_int(5, 0) == 1
+  check floor(7.75) == 7
+  check floor(3) == 3
+  check avg([2, 4, 6]) == 4
+}
+
+example "math breadth" {
+  check gcd(48, 36) == 12
+  check gcd(7, 0) == 7
+  check gcd(-12, 18) == 6
+  check lcm(4, 6) == 12
+  check lcm(0, 5) == 0
+  check round(2.5) == 3
+  check round(-2.5) == -3
+  check round(2.4) == 2
+  check round(-2.6) == -3
+  check ceil(2.1) == 3
+  check ceil(2) == 2
+  check ceil(-2.5) == -2
+  check sqrt(144) == 12
+  check (sqrt(2) > 1.4142) and (sqrt(2) < 1.4143)
+  check sin(0) == 0
+  check cos(0) == 1
+  check (sin(PI / 2) > 0.9999) and (sin(PI / 2) < 1.0001)
+  check (cos(PI) < -0.9999) and (cos(PI) > -1.0001)
+  check (tan(PI / 4) > 0.9999) and (tan(PI / 4) < 1.0001)
+  check exp(0) == 1
+  check (exp(1) > 2.7182) and (exp(1) < 2.7183)
+  check (ln(exp(2)) > 1.9999) and (ln(exp(2)) < 2.0001)
+  check (ln(E) > 0.9999) and (ln(E) < 1.0001)
+  check (log10(1000) > 2.9999) and (log10(1000) < 3.0001)
+  check (pow(2, 10) > 1023.9) and (pow(2, 10) < 1024.1)
+  check (pow(9, 0.5) > 2.9999) and (pow(9, 0.5) < 3.0001)
+  check rand_next(rand_new(42))[0] == 2027382
+  check rand_next(2027382)[0] == 1226992407
+  check rand_int(rand_new(42), 10000)[1] == 9
+  check rand_new(1) == 1
+}

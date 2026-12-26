@@ -1,0 +1,9 @@
+shape Order {
+ item: text
+ price: cents
+ qty: count where qty > 0
+}
+let o = Order { item: "Loaf", price: 500, qty: 2 }
+print o.item + ":" + o.price + "x" + o.qty
+o.qty = 3
+print "qty=" + o.qty

@@ -1,0 +1,14 @@
+# Statically clean — but the function lies: it claims to double and
+# quietly adds 1. The example exposes it before the program ever runs.
+
+fn double(n)
+  ensures result == n * 2
+{
+  return n + n + 1
+}
+
+example "double actually doubles" {
+  check double(3) == 6
+}
+
+print "MAIN RAN — you should never see this line"

@@ -1,0 +1,8 @@
+grant bridge
+budget bridge 1
+bridge root "."
+bridge engine "parity" "parity_engine.py"
+let a = bridge_run("parity", ["out.txt"], [], ["out.txt"])
+print a.exit
+let b = bridge_run("parity", ["out.txt"], [], ["out.txt"])
+print b.exit

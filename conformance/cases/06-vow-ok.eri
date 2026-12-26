@@ -1,0 +1,7 @@
+fn double(x)
+ requires x >= 0
+ ensures result >= x
+{
+ return x * 2
+}
+print double(21)

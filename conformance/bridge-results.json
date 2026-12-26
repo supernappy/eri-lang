@@ -1,0 +1,218 @@
+{
+ "subcorpus": "bridge-cases (SPEC \u00a716) \u2014 separate from the 50-case main corpus; counts never folded in",
+ "counts": {
+  "interp": {
+   "pass": 6,
+   "total": 6
+  },
+  "js": {
+   "agree": 6,
+   "diverge": 0,
+   "total": 6
+  },
+  "native": {
+   "refuses_by_name": 6,
+   "other": 0,
+   "total": 6
+  },
+  "wasm": {
+   "refuses_by_name": 6,
+   "other": 0,
+   "total": 6
+  }
+ },
+ "cases": [
+  {
+   "case": "01-bridge-ok",
+   "expected_rc": 0,
+   "expected_fault": null,
+   "interp": {
+    "rc": 0,
+    "stdout": "0\nparity engine done\n\n[{path: out.txt, sha256: 701afe37b5bc3e5fdf110085ea980bcf0db9a6579bb4489600fe1aefe20721f2}]",
+    "fault": null,
+    "head": "68089bbcd5e633e7bb72ca5f4e5dec2441d24b0fab4a297cb01f57d0f284a49f",
+    "canon_head": "b92b56ff88b2f9c8284d89257ece251bec60dcc30e9eb04dea9eb68eb298dc54"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 0,
+    "stdout": "0\nparity engine done\n\n[{path: out.txt, sha256: 701afe37b5bc3e5fdf110085ea980bcf0db9a6579bb4489600fe1aefe20721f2}]",
+    "fault": null,
+    "head": "95380aa1c649f44e3e5c584a12d6a960b748e7b5f93be5cdbaeed0cc9f9fd643",
+    "canon_head": "b92b56ff88b2f9c8284d89257ece251bec60dcc30e9eb04dea9eb68eb298dc54",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  },
+  {
+   "case": "02-bridge-excerpt",
+   "expected_rc": 0,
+   "expected_fault": null,
+   "interp": {
+    "rc": 0,
+    "stdout": "0\nparity engine done\n",
+    "fault": null,
+    "head": "66ced9c8557385f16b47ff824d6e99548093be6ba3e733531ac3f1bfacc0fe15",
+    "canon_head": "9af644298838e4308648f1d5496d6c74dcd947dfa12f4b56d864eb660642d27d"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 0,
+    "stdout": "0\nparity engine done\n",
+    "fault": null,
+    "head": "bf11c63783867af1b5498131e4581d8dee291d12a88de9bf57c0ba628e44c649",
+    "canon_head": "9af644298838e4308648f1d5496d6c74dcd947dfa12f4b56d864eb660642d27d",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  },
+  {
+   "case": "03-bridge-ungranted",
+   "expected_rc": 1,
+   "expected_fault": "CAPABILITY DENIED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "CAPABILITY DENIED",
+    "head": "143d57ee459303bfb027b58c5e7135db410451790e833215cd3fd45b15cb028b",
+    "canon_head": "143d57ee459303bfb027b58c5e7135db410451790e833215cd3fd45b15cb028b"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "CAPABILITY DENIED",
+    "head": "143d57ee459303bfb027b58c5e7135db410451790e833215cd3fd45b15cb028b",
+    "canon_head": "143d57ee459303bfb027b58c5e7135db410451790e833215cd3fd45b15cb028b",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  },
+  {
+   "case": "04-bridge-undeclared",
+   "expected_rc": 1,
+   "expected_fault": "BRIDGE REFUSED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "BRIDGE REFUSED",
+    "head": "ae0a358ba346e0765cc5f46338bf4acae30011af4498223524da580b2abd9e6a",
+    "canon_head": "ae0a358ba346e0765cc5f46338bf4acae30011af4498223524da580b2abd9e6a"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "BRIDGE REFUSED",
+    "head": "ae0a358ba346e0765cc5f46338bf4acae30011af4498223524da580b2abd9e6a",
+    "canon_head": "ae0a358ba346e0765cc5f46338bf4acae30011af4498223524da580b2abd9e6a",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  },
+  {
+   "case": "05-bridge-budget",
+   "expected_rc": 1,
+   "expected_fault": "BUDGET EXCEEDED",
+   "interp": {
+    "rc": 1,
+    "stdout": "0",
+    "fault": "BUDGET EXCEEDED",
+    "head": "3501a569725e593bae05d4ccdf3bd8319e793c568afdc68ece40db04ddb11c53",
+    "canon_head": "c11dbb582b70ffd79b2e3d073cb42e46da2cde66af33b0fb19296b10785c2118"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "0",
+    "fault": "BUDGET EXCEEDED",
+    "head": "59266d5f1eb4657633e6a78e2814924909ed8b94d60b4eb1cb0945d8fd6d789c",
+    "canon_head": "c11dbb582b70ffd79b2e3d073cb42e46da2cde66af33b0fb19296b10785c2118",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  },
+  {
+   "case": "06-bridge-escape",
+   "expected_rc": 1,
+   "expected_fault": "BRIDGE REFUSED",
+   "interp": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "BRIDGE REFUSED",
+    "head": "774aa440f7395e7cb65e61d3885097ea764c217db612e0213bcff8b19ce5ca88",
+    "canon_head": "774aa440f7395e7cb65e61d3885097ea764c217db612e0213bcff8b19ce5ca88"
+   },
+   "interp_pass": true,
+   "js": {
+    "rc": 1,
+    "stdout": "",
+    "fault": "BRIDGE REFUSED",
+    "head": "774aa440f7395e7cb65e61d3885097ea764c217db612e0213bcff8b19ce5ca88",
+    "canon_head": "774aa440f7395e7cb65e61d3885097ea764c217db612e0213bcff8b19ce5ca88",
+    "details_identical": true,
+    "class": "agree"
+   },
+   "native": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "erin: REFUSED: unsupported statement 'bridge' in the native backend"
+   },
+   "wasm": {
+    "rc": 1,
+    "class": "refuses_by_name",
+    "error": "eriw: REFUSED: unsupported statement 'bridge' in the WASM subset"
+   }
+  }
+ ]
+}

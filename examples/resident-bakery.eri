@@ -1,0 +1,42 @@
+# The sleeping shop — a Resident (v1.6). Run it under the
+# resident runner and it STAYS: it lists itself in the directory
+# once, at waking, and then watches the road for offers. Nobody
+# runs the bakery again; when a buyer's offer reaches it, the
+# handler below accepts and delivers on its own, and derivation
+# settles the escrow when the buyer releases.
+#
+#   OLA_IDENTITY=<bakery>/identity.json OLA_LEDGER=<ledger> \
+#   OLA_COMMONS=<commons> OLA_FRAGMENTS=<fragments> \
+#   python3 olarun.py reside examples/resident-bakery.ola \
+#       --road http://127.0.0.1:8791 --interval 5
+#
+# Its bounds are its own, declared here and enforced by the
+# runtime, not by the runner: it may deal and be paid (money),
+# speak (identity), and travel the road (net) — and its vow
+# caps any single acceptance at 150. An offer beyond that
+# breaks the vow inside the handler; the runner receipts the
+# refusal and the shop sleeps on. Stop it from anywhere with
+# the owner's own key: run halt.ola as this same identity.
+
+grant money identity net
+budget money 150
+
+fn consider(d)
+  requires d.amount <= 150
+  ensures result == true
+{
+  let a = deal_accept(d.id)
+  let done = deal_deliver(d.id, "bread, still warm — from the resident bakery")
+  return true
+}
+
+fn on_deal_offer(d) {
+  print "offer " + d.id + ": " + d.amount + " from " + d.from + " — " + d.terms
+  let ok = consider(d)
+  print "accepted and delivered; the escrow releases when the buyer signs"
+}
+
+let mine = list_service("Ana's Bakery", ["bread", "pastries"],
+                        "sourdough before noon; the shop answers its own offers",
+                        "https://road.example/ana")
+print "listed at waking: " + mine.name + " — " + mine.by

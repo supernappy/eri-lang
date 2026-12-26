@@ -1,0 +1,37 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "power",
+  "detail": "pay 131 to Juniper & Rye",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "d2e647530182b1609020ad21434a9e258875e082952f7d002ff8d3b656d713f1"
+ },
+ {
+  "i": 2,
+  "kind": "power",
+  "detail": "write_file examples/checkout-note.txt (17 chars)",
+  "prev": "d2e647530182b1609020ad21434a9e258875e082952f7d002ff8d3b656d713f1",
+  "hash": "5e8149a7caabe7de37b6e191fb360e94bd4a34a9a8c302dd47fcf9b577bf8f2b"
+ },
+ {
+  "i": 3,
+  "kind": "atomic",
+  "detail": "committed",
+  "prev": "5e8149a7caabe7de37b6e191fb360e94bd4a34a9a8c302dd47fcf9b577bf8f2b",
+  "hash": "44dee3a1dd4f84bf632f911f050b6e7d781a345fc0b2406b62154fa7f0031fb0"
+ },
+ {
+  "i": 4,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "44dee3a1dd4f84bf632f911f050b6e7d781a345fc0b2406b62154fa7f0031fb0",
+  "hash": "e5f20786e136464cb10e39e8f2470d85cd152c051ead76ac39587faacd612d7c"
+ }
+]

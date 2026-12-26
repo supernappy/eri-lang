@@ -1,0 +1,14 @@
+# The catch: this program tries to overdraw. In Python or JavaScript
+# this sails through and the bug surfaces later. In Ola the vow stops it.
+
+fn withdraw(balance, amount)
+  requires amount > 0 and amount <= balance
+  ensures result == balance - amount
+{
+  return balance - amount
+}
+
+let my_balance = 50
+print "attempting to withdraw 100 from a balance of 50..."
+my_balance = withdraw(my_balance, 100)
+print "this line never prints"

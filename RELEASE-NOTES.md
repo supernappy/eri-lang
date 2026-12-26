@@ -1,0 +1,163 @@
+# Eri 2.9 — release notes
+
+**Eri 2.9.0 — 2026-12-26.**
+
+---
+
+**Eri is a programming language designed for AI-generated
+code that needs to be checked, constrained and independently
+verified.**
+
+Eri 2.9 is a language release. The language version is 2.9;
+the distribution version is 2.9.0 (`ERI_VERSION` moves from
+2.8.0 to 2.9.0 — the 2.8.1/2.8.2 distributions were
+packaging-only and left the language at 2.8.0; 2.9 changes
+the language, so the engine seals as 2.9.0).
+
+## What is new
+
+- **Replay bindings (REPAIR-001, P0-A).** A run's genesis
+  now commits to its source, its resolved transitive
+  dependencies, a salted commitment of its invocation
+  arguments, its backend provenance, and a sealed output
+  entry digests exactly what the run printed — on clean and
+  fault paths alike. `eri replay` refuses *by name* before
+  running when the source changed, a dependency changed, or
+  the arguments changed, and reports OUTPUT DIFFERS when a
+  re-run's output departs from the sealed commitment.
+  Chains sealed before 2.9 verify and replay under the
+  label LEGACY SCOPE; partially bound chains name their
+  uncommitted components. The Eri-free standalone verifier
+  reports the same binding scope.
+- **Strict ingestion (REPAIR-001, P1-A).** `std/json` is
+  strict by default: full `\u` escapes including surrogate
+  pairs, strict numbers, and duplicate keys refused by
+  name; the lenient behaviour survives only as the named
+  opt-in `parse_lenient`, and `try_parse` never throws.
+  `std/csv` refuses duplicate headers by name and reports
+  malformed rows with 1-based row and column.
+- **Code-point text on every backend (REPAIR-001, P0-B).**
+  Text length, indexing, slicing and iteration count
+  Unicode scalar values identically on the interpreter, the
+  JavaScript backend, and the native backend (previously
+  the backends disagreed). Parity is now judged as:
+  identical testimony beyond the genesis provenance block,
+  identical stdout, exact replay on any backend.
+- **`eri run --checked` (REPAIR-001, P1-B).** Runs the full
+  checker gate before the run and seals the pass into the
+  genesis bindings. Plain `eri run` is unchanged.
+- **Native backend completed (CLOSE-THE-FOUR).** The
+  standard JSON module is carried by a native port admitted
+  only on a full differential proof against the settled
+  strict stdlib (byte-identical stdout, identical
+  post-genesis testimony, identical fault texts), and
+  `tabulate` is carried natively. The admission gate re-parks
+  the port automatically if the stdlib changes again.
+- **Boundary declarations (VBD).** The standard verifier
+  set carries the VBD profile and judge: an evidence
+  artifact declares the material conventions by which it
+  was produced, and a judge can refuse an incomplete or
+  mismatched declaration by name (DECLARATION_INCOMPLETE /
+  DECLARED_VS_DETECTED_MISMATCH).
+- **Degenerate signatures refused by name — on every
+  surface.** The standalone verifier first stopped accepting
+  degenerate Ed25519 material (all-zero or small-order
+  public keys / R components with S = 0 — 81 accepted
+  combinations before the fix), refusing it as
+  `signature_degenerate_all_zero`,
+  `signature_degenerate_small_order_pubkey`, or
+  `signature_degenerate_small_order_r`. CRYPTOGRAPHIC
+  ASSURANCE 001 then demonstrated the same acceptance
+  living in the in-tree verifier, the native C backend, and
+  STRATA's verifier (verdict CONTAINED: no case forged a
+  legitimately generated key's signature, but holderless
+  degenerate material was accepted as signed). The owner
+  held this release until the repair closed it, and the
+  repair did — on the demonstrated cases, verdict
+  **RESOLVED**: the guard now stands in `eriid.checkvalid`
+  and everything that delegates to it, in the native
+  backend's emitted verifier (the identity case it
+  previously accepted now refuses, restoring cross-backend
+  parity), and in STRATA's dev-tree verifier; the VBD
+  judges agree on degenerate material and neither records
+  validity over it. Genuine signatures verify exactly as
+  before — 19/19 legitimate historical chains still judge
+  VALID. Published 2.8.x artifacts are unchanged and still
+  carry the pre-repair verifiers.
+- **Verdicts name their verification policy.** Eri verdicts
+  now carry `"verification_policy": "eri-strict-1"` (the
+  eri3 CLI prints it on its verify paths), and STRATA's
+  `Store.verify` carries `"strata-strict-1"` — documented
+  in the receipt standard draft §8. The identifier is
+  additive: a verdict with no identifier is a pre-policy
+  verdict, readable as what it was; no historical artifact
+  was rewritten.
+- **The Eri developer skill is included**
+  (`toolchain/developer-skill/` in the Python distribution;
+  also in the npm artifact): the skill that teaches AI
+  coding agents — and humans — to write Eri, with its
+  syntax quick reference, stdlib index, and worked examples.
+
+## Speed, as re-judged (CLOSE-THE-FOUR, Step 4)
+
+On the recorded 13-task bench (bench7, Benchmark #9
+protocol, receipts on, Linux-x86-64, this box), **the
+native backend is fastest on 12 of 13 tasks; t10 (shopbig)
+is a dead heat — not a win.** The previous standing was
+9 of 13. The movement is exactly: two tasks previously
+refused by the native backend are now carried (t5, t6),
+one flipped by the native JSON port (t8), and t10 moved
+from a loss to a heat on the quietest measurement and
+stays not-a-win. No task moved the other way. Receipts
+cost ≈9 µs per receipt on the deciding field
+(weather-flagged, against ≈7 µs measured earlier under
+Benchmark #9). Quiet-box absolutes remain NOT
+DEMONSTRATED.
+
+## Known findings carried, not fixed
+
+Recorded by CLOSE-THE-FOUR against the settled stdlib;
+all three are pre-existing and are equally present in the
+shipped 2.8.2. **Verified still present in the 2.9 tree at
+rebuild (2026-12-25): F1 by byte inspection of the `_CTRL`
+table (index 13 holds LF, not CR), F2 by source inspection
+of `_escape`'s float index, F3 as the native number model
+itself (untouched by the crypto repair, which changed only
+the native signature verifier). None of the three is fixed
+in 2.9.**
+
+- **F1.** The stdlib's control-character table holds LF at
+  the index for CR in one lookup path: CR is not treated
+  as JSON whitespace by the interpreter, `\r` decodes to
+  LF, and emit writes a real CR raw.
+- **F2.** `json.emit` of strings holding unnamed control
+  characters faults in the interpreter while the compiled
+  body emits; the native port carries the normative fault.
+- **F3.** Integers beyond the exact double range round in
+  the native number model (body and port round
+  identically); the interpreter and JS backends carry them
+  exactly.
+
+## Packaging notes
+
+- The hosted-layer tools (`eriserve.py`, `erirun.py`)
+  remain excluded from the Apache-2.0 distribution, as in
+  2.8.x; `eri serve` / `eri reside` refuse by name and say
+  where the tools live (LICENSE-MAP.md).
+- **The `.ola` / `.eri` question, decided for 2.9.** The
+  2.9 distribution ships exactly one engine — the settled
+  tree's — and that engine resolves std imports (and local
+  modules) by the `.ola` name. That is the release's
+  resolution rule, named rather than worked around: the
+  2.8.x release tree's engine resolved by `.eri`, but that
+  engine is not part of this product, so the shipped
+  artifact carries no divergence. The std shelf is staged
+  under both names with identical bytes, so the shelf is
+  name-complete for the `.eri` authoring convention (new
+  files are `.eri`; sealed history keeps `ola:`), and a
+  future engine that resolves by `.eri` will find the same
+  shelf waiting. The normative engine's lookup was
+  deliberately not changed inside a release build: its
+  resolution behaviour is part of the replay/parity
+  evidence base, and changing it belongs to its own gated
+  program, not to packaging.

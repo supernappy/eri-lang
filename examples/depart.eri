@@ -1,0 +1,7 @@
+# Depart — the main program pushes its whole world onto the road:
+# every claim, verdict, and transfer it holds, signed and sealed.
+
+grant net
+
+let r = sync("http://127.0.0.1:8791")
+print "sync done — sent " + r.sent + ", received " + r.received + ", rejected " + r.rejected

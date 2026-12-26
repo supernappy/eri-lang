@@ -1,0 +1,31 @@
+# Ola v0.1 demo — a Verdict League night, in Ola itself.
+
+let page = "@off_script80"
+let option1 = "HORNETS FOR REAL"
+let option2 = "THUNDER OFF-NIGHT"
+
+let votes1 = 0
+let votes2 = 0
+
+# count a little run of votes: 1 = option one, 2 = option two
+fn tally(v) {
+  if v == 1 { votes1 = votes1 + 1 }
+  if v == 2 { votes2 = votes2 + 1 }
+}
+
+tally(1)
+tally(2)
+tally(1)
+tally(1)
+tally(2)
+tally(1)
+
+print page + " — tonight's verdict:"
+print "  1 " + option1 + ": " + votes1 + " votes"
+print "  2 " + option2 + ": " + votes2 + " votes"
+
+if votes1 > votes2 {
+  print "WINNER: " + option1
+} else {
+  print "WINNER: " + option2
+}

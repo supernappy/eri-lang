@@ -1,0 +1,30 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "shape",
+  "detail": "Order made \u2014 valid by construction",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "f5f823f5c99bee9add240bb5ba399c1f3b993ce2ae9e498fa35bd79ccfb96990"
+ },
+ {
+  "i": 2,
+  "kind": "shape",
+  "detail": "Customer made \u2014 valid by construction",
+  "prev": "f5f823f5c99bee9add240bb5ba399c1f3b993ce2ae9e498fa35bd79ccfb96990",
+  "hash": "8a5bcb55b0c0083b7203462cb7606ce4c101a141fabbd3e208f893bd8f3b4bbe"
+ },
+ {
+  "i": 3,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "8a5bcb55b0c0083b7203462cb7606ce4c101a141fabbd3e208f893bd8f3b4bbe",
+  "hash": "bc04603e806998b8c2a7e40f824a77b210c78347abb1c1bfed8922fc7bbede92"
+ }
+]

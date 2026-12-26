@@ -1,0 +1,13 @@
+grant money
+budget money 90
+let r = parallel {
+  branch {
+    pay(46, "a")
+    return 1
+  }
+  branch {
+    pay(10, "b")
+    return 2
+  }
+}
+print r

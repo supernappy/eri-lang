@@ -1,0 +1,31 @@
+# The Deal — a contract between two programs, escrowed by signature.
+# Run as the main program (fund it first with mint.ola). The offer
+# locks 200 out of my spendable balance the moment it is signed:
+# I cannot spend it, the bakery cannot take it — it can only
+# release after the bakery accepts AND delivers, or come back to
+# me by refund while the offer still stands unaccepted.
+#
+#   OLA_IDENTITY=<main>/identity.json OLA_LEDGER=<ledger> \
+#   OLA_COMMONS=<commons> python3 ola3.py examples/deal.ola
+# Then the bakery runs deal-bakery.ola (accept + deliver), and I
+# settle with deal_release(deal_id) — or deal_refund(deal_id)
+# before they accept. deal_status(id) / read_deals() are free
+# reads: anyone may inspect a contract's standing.
+
+grant money identity
+
+let bakery = "d7a18092ed217464f1213a5cd98f4ffd17e6dfb27209d1a237141bbed2b747e1"
+
+example "an offer escrows" {
+  let probe = deal_offer(bakery, 10, "example terms — never signed")
+  check probe.state == "offered"
+  check probe.amount == 10
+}
+
+print "my provable balance before: " + balance()
+
+let deal = deal_offer(bakery, 200, "Saturday stall website, delivered by noon")
+print "deal " + deal.id + " is " + deal.state
+print "terms: " + deal.terms
+print "my spendable balance now (200 escrowed): " + balance()
+print "the bakery's balance (nothing yet — escrow is not payment): " + balance_of(bakery)

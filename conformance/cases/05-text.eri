@@ -1,0 +1,4 @@
+print upper("ola") + lower("OLA")
+print contains("testimony", "test")
+print join(split("a,b,c", ","), "-")
+print type_of(1) + "/" + type_of("x") + "/" + type_of([1])

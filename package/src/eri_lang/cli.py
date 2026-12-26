@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""eri — one command for the Eri language (installed entry point).
+
+This is the console script of the `eri-lang` distribution. It mirrors
+the source tree's `eri` wrapper exactly, except that the tools are
+located in the `toolchain/` directory carried inside this package
+instead of beside the wrapper file. Every subcommand delegates to the
+proven tool in the toolchain and preserves its exit code. This entry
+point adds no authority of its own.
+
+The language was named Ola until 2026-12-21; it is Eri now. New
+identities mint under `eri:` (2026-12-24 ruling); sealed testimony
+keeps its historical `ola:` identity prefix forever.
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                    "toolchain")
+VERSION = ("eri 2.9 (the language formerly named Ola; renamed "
+           "2026-12-21 — testimony format unchanged; 2.6 adds the authority leg at entry 0, judged schema-agnostically by every earlier verifier; 2.7 adds identity revocation (SPEC §23), CONTESTED succession forks (§22.8) and scoped derivation (§24); 2.8 adds succession theft-hardening (SPEC §22.9): pre-committed challenge windows, contest franchise, and recovery keys on succession grants — ledger semantics, judged by every earlier verifier; 2.9 adds replay bindings — genesis-bound dependencies, salted argument commitments and sealed output entries, with replay refusing by name — strict JSON/CSV ingestion, code-point text semantics on every backend, the eri run --checked gate, and boundary declarations (VBD) in the standard verifier set)")
+
+ROUTES = {
+    "run": ("eri3.py", []),
+    "check": ("eri4.py", ["check"]),
+    "verify": ("eri3.py", ["verify"]),
+    "replay": ("eri3.py", ["replay"]),
+    "build-js": ("eric.py", []),
+    "compile": ("eric.py", []),
+    "build-native": ("erin.py", []),
+    "native": ("erin.py", []),
+    "bench": ("benchmarks/run_bench4.py", []),
+    "ui": ("eriui.py", ["build"]),
+    "frontend": ("erifront.py", ["build"]),
+    "reside": ("erirun.py", ["reside"]),
+    "serve": ("eriserve.py", []),
+    "graph": ("erigraph.py", []),
+}
+
+HELP = """eri — one command for the Eri language.
+
+  eri run <file.ola> [--receipts]   run a program (interpreter)
+  eri check <file.ola> [--json]     static check only; moves nothing
+  eri verify <receipts.json>        verify a receipt chain + signature
+  eri replay <file.ola> <receipts.json>
+  eri build-js <file.ola> [-o out.js]   compile to JavaScript
+  eri build-native <file.ola> [-o out]  compile to a native binary
+  eri ui <app.ola> [-o out.html]      build a UI program to one HTML file
+  eri frontend <app.ola> [-o out.html]  build a frontend program
+  eri reside <prog.ola> [--road URL] [--cycles N] [--interval S]
+  eri serve [port]                    run the keyless road server
+  eri graph <cmd> ...                 sealed graphs (erigraph.py)
+  eri pkg add <name>@<version> --registry <file> --into <dir>
+                                      fetch a pinned package (hash
+                                      verified before unpacking)
+  eri pkg pack <dir> --name <n> --version <v> --registry <file>
+  eri version
+
+Note: `eri bench` exists in the source tree but is not carried by
+this distribution (the benchmark harness is development tooling,
+not part of the language toolchain).
+
+Note: `eri serve` and `eri reside` are the commercial hosted
+layer (see LICENSE-MAP.md) and are not carried by this
+Apache-2.0 distribution."""
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(HELP)
+        return 0 if argv else 1
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "pkg":
+        path = os.path.join(HERE, "eripkg.py")
+        if not os.path.exists(path):
+            print("eri: missing tool eripkg.py in the installed "
+                  "toolchain", file=sys.stderr)
+            return 1
+        return subprocess.call([sys.executable, path] + rest)
+    if cmd in ("version", "--version", "-V"):
+        print(VERSION)
+        return 0
+    if cmd == "bench":
+        print("eri: 'bench' is development tooling and is not "
+              "carried by the eri-lang distribution", file=sys.stderr)
+        return 1
+    if cmd not in ROUTES:
+        print(f"eri: unknown command '{cmd}' — try 'eri help'",
+              file=sys.stderr)
+        return 1
+    tool, prefix = ROUTES[cmd]
+    path = os.path.join(HERE, tool)
+    if not os.path.exists(path):
+        print(f"eri: missing tool {tool} in the installed toolchain",
+              file=sys.stderr)
+        if tool in ("eriserve.py", "erirun.py"):
+            print("eri: that tool is the commercial hosted layer "
+                  "(see LICENSE-MAP.md) and is not part of this "
+                  "Apache-2.0 distribution", file=sys.stderr)
+        return 1
+    return subprocess.call([sys.executable, path] + prefix + rest)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

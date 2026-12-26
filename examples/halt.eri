@@ -1,0 +1,20 @@
+# The owner's stop word (v1.6). Run AS the resident's own
+# identity, from any machine that shares its commons or its
+# road: the signed halt rides the road like any testimony, and
+# on the cycle it reaches the resident, the resident seals a
+# final receipt and stops. Whoever holds the key IS the owner —
+# that is the whole identity model — so a halt can only ever
+# name its signer. A stranger's halt naming this program does
+# not verify, stops nothing, and the attempt is noted in the
+# resident's log.
+#
+#   OLA_IDENTITY=<bakery>/identity.json OLA_COMMONS=<commons> \
+#   python3 ola3.py examples/halt.ola
+# (then any sync carries the word to the road; the resident
+# picks it up on its next cycle)
+
+grant identity
+
+let h = halt()
+print "halt published: " + h.id + " by " + h.by
+print "my resident stops when the word reaches it"

@@ -1,0 +1,10 @@
+import "std/json"
+let v = json.parse("{\"a\": 1, \"b\": [1, 2, 3]}")
+print "a=" + v.a
+print json.emit(v)
+let u = json.parse("\"\\u00e9\\ud83d\\ude00\"")
+print "unicode: " + u + " len=" + len(u)
+let t = json.try_parse("{\"a\": 1, \"a\": 2}")
+print "dup ok=" + t.ok + " err=" + t.error
+let l = json.parse_lenient("{\"a\": 1, \"a\": 2}")
+print "lenient a=" + l.a

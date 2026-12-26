@@ -1,0 +1,4 @@
+grant serve
+fn h(req) { return "hi" }
+let served = serve(8799, h, 0)
+print "served=" + served

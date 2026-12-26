@@ -1,0 +1,9 @@
+# Mint — the main program issues itself 500, in the open.
+# Issuance is not invisible printing: it is a signed record in
+# the ledger, and anyone can audit who issued what, forever.
+
+grant money identity issue
+
+let made = issue(500)
+print "issued 500 to myself — record " + made.id
+print "my balance, from verified records only: " + balance()

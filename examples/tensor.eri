@@ -1,0 +1,42 @@
+# The tensor (v1.13) — dense numbers, packed, with the shape
+# carried as part of the value. Operations are whole-tensor:
+# no element loops. And the shape is a vow: when both shapes
+# are known before the run, the checker faults a mismatch
+# before anything executes — try changing a dimension below
+# and running `ola4.py check` on this file.
+
+# A tiny layer: weights [2, 3], an input vector, a bias.
+let w = tensor([[1, 2, 3], [4, 5, 6]])
+let x = tensor([1, 0, 2])
+let bias = tensor([[10], [20]])
+
+fn layer(weights, input, bias)
+  requires tshape(input) == [3]
+  ensures tshape(result) == [2, 1]
+{
+  return matmul(weights, reshape(input, [3, 1])) + bias
+}
+
+print "layer out: " + layer(w, x, bias)
+print "weights transposed: " + transpose(w)
+print "mean weight: " + tmean(w)
+print "energy of x (dot with itself): " + dot(x, x)
+
+# Whole-tensor arithmetic, scalar broadcast on either side.
+let signal = tensor_range(8)
+print "signal: " + signal
+print "scaled: " + (signal * 0.5)
+print "shifted: " + (100 - signal)
+print "reshaped: " + reshape(signal, [2, 4])
+
+example "the tensor keeps its promises" {
+  check matmul(w, eye(3)) == w
+  check tsum(tensor([1, 2, 3, 4])) == 10
+  check tat(w, [1, 2]) == 6
+  check tshape(transpose(w)) == [3, 2]
+  check layer(w, x, bias) == tensor([[17], [36]])
+  # a declared element budget is judged before allocating:
+  # this example allocates well under its line
+  budget tensor 1000
+  check tsize(zeros([10, 10])) == 100
+}

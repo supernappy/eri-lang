@@ -1,0 +1,21 @@
+# The rollback: a checkout that pays, writes its note — then a second
+# charge breaks the program's own budget, and EVERYTHING undoes itself.
+
+grant money files
+budget money 200
+
+let orders = [
+  {item: "Morning Bouquet", price: 35, qty: 1},
+  {item: "Celebration Cake", price: 48, qty: 2}
+]
+
+atomic {
+  pay(131, "Juniper & Rye")
+  print "paid 131 — inside the block"
+  write_file("examples/checkout-note.txt", "order placed: 131")
+  print "note written — inside the block"
+  pay(150, "Juniper & Rye")
+  print "this line never prints"
+}
+
+print "this line never prints either"

@@ -1,0 +1,7 @@
+grant identity
+let k = my_key()
+print "keylen=" + len(k)
+print "fp=" + fingerprint(k)
+let s = sign("hello")
+print "verify=" + verify_claim("hello", s, k)
+print "verify-bad=" + verify_claim("tampered", s, k)

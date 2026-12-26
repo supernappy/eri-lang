@@ -1,0 +1,12 @@
+grant money
+budget money 100
+fn boom(x)
+ requires x > 10
+{
+ return x
+}
+atomic {
+ pay(30, "a")
+ boom(1)
+}
+print "unreached"

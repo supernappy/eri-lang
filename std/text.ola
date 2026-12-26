@@ -1,0 +1,258 @@
+# std/text — everyday text work, beyond the builtins (upper, lower,
+# split, join, contains). Every function here is proven by the
+# examples at the bottom: they run when this module is checked AND
+# whenever a program imports it. A text module that fails its own
+# examples does not load.
+
+fn is_space(c) {
+  return c == " " or c == "\t" or c == "\n"
+}
+
+fn slice(s, a, b) {
+  let out = ""
+  let i = a
+  while i < b and i < len(s) {
+    out = out + s[i]
+    i = i + 1
+  }
+  return out
+}
+
+fn trim(s) {
+  let a = 0
+  let b = len(s)
+  while a < b and is_space(s[a]) {
+    a = a + 1
+  }
+  while b > a and is_space(s[b - 1]) {
+    b = b - 1
+  }
+  return slice(s, a, b)
+}
+
+fn shout(s) {
+  return upper(s) + "!"
+}
+
+fn whisper(s) {
+  return lower(s)
+}
+
+fn starts_with(s, p) {
+  if len(p) > len(s) {
+    return false
+  }
+  return slice(s, 0, len(p)) == p
+}
+
+fn ends_with(s, p) {
+  if len(p) > len(s) {
+    return false
+  }
+  return slice(s, len(s) - len(p), len(s)) == p
+}
+
+fn replace(s, old, repl) {
+  if old == "" {
+    return s
+  }
+  return join(split(s, old), repl)
+}
+
+fn repeat(s, n)
+  requires n >= 0
+{
+  let out = ""
+  let i = 0
+  while i < n {
+    out = out + s
+    i = i + 1
+  }
+  return out
+}
+
+fn pad_left(s, width, ch) {
+  let out = s
+  while len(out) < width {
+    out = ch + out
+  }
+  return out
+}
+
+fn index_of(s, sub) {
+  if len(sub) == 0 {
+    return 0
+  }
+  let i = 0
+  while i + len(sub) <= len(s) {
+    if slice(s, i, i + len(sub)) == sub {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn contains(s, sub) {
+  return index_of(s, sub) >= 0
+}
+
+fn count(s, sub) {
+  if len(sub) == 0 {
+    return 0
+  }
+  let n = 0
+  let i = 0
+  while i + len(sub) <= len(s) {
+    if slice(s, i, i + len(sub)) == sub {
+      n = n + 1
+      i = i + len(sub)
+    } else {
+      i = i + 1
+    }
+  }
+  return n
+}
+
+fn pad_right(s, width, ch) {
+  let out = s
+  while len(out) < width {
+    out = out + ch
+  }
+  return out
+}
+
+fn trim_left(s) {
+  let a = 0
+  while a < len(s) and is_space(s[a]) {
+    a = a + 1
+  }
+  return slice(s, a, len(s))
+}
+
+fn trim_right(s) {
+  let b = len(s)
+  while b > 0 and is_space(s[b - 1]) {
+    b = b - 1
+  }
+  return slice(s, 0, b)
+}
+
+fn lines(s) {
+  return split(s, "\n")
+}
+
+fn words(s) {
+  let out = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    if is_space(s[i]) {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    } else {
+      cur = cur + s[i]
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn _is_slug_char(c) {
+  let ok = "abcdefghijklmnopqrstuvwxyz0123456789"
+  let i = 0
+  while i < len(ok) {
+    if ok[i] == c {
+      return true
+    }
+    i = i + 1
+  }
+  return false
+}
+
+fn slug(s) {
+  let low = lower(s)
+  let out = ""
+  let pending = false
+  let i = 0
+  while i < len(low) {
+    if _is_slug_char(low[i]) {
+      if pending and len(out) > 0 {
+        out = out + "-"
+      }
+      pending = false
+      out = out + low[i]
+    } else {
+      pending = true
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn title(s) {
+  let parts = split(s, " ")
+  let out = []
+  for w in parts {
+    if len(w) == 0 {
+      push(out, w)
+    } else {
+      push(out, upper(slice(w, 0, 1)) + lower(slice(w, 1, len(w))))
+    }
+  }
+  return join(out, " ")
+}
+
+example "text basics" {
+  check shout("hello") == "HELLO!"
+  check whisper("HeLLo") == "hello"
+  check trim("  hi there \n") == "hi there"
+  check slice("morning", 0, 4) == "morn"
+  check starts_with("morning loaf", "morning") == true
+  check starts_with("morning", "loaf") == false
+  check ends_with("morning loaf", "loaf") == true
+  check replace("one-two-one", "one", "1") == "1-two-1"
+  check replace("untouched", "zzz", "q") == "untouched"
+  check repeat("ab", 3) == "ababab"
+  check repeat("ab", 0) == ""
+  check pad_left("7", 3, "0") == "007"
+  check title("the morning loaf") == "The Morning Loaf"
+}
+
+example "text search and shape" {
+  check index_of("morning loaf", "loaf") == 8
+  check index_of("abcabc", "bc") == 1
+  check index_of("abc", "z") == -1
+  check index_of("abc", "") == 0
+  check contains("morning loaf", "loaf") == true
+  check contains("morning loaf", "zzz") == false
+  check contains("abc", "") == true
+  check count("one-two-one", "one") == 2
+  check count("aaaa", "aa") == 2
+  check count("aaa", "aa") == 1
+  check count("abc", "") == 0
+  check count("abc", "z") == 0
+  check pad_right("7", 3, "0") == "700"
+  check pad_right("abc", 2, "0") == "abc"
+  check trim_left("  hi  ") == "hi  "
+  check trim_right("  hi  ") == "  hi"
+  check trim_left("hi") == "hi"
+  check trim_right("hi") == "hi"
+  check join(lines("a\nb\nc"), "|") == "a|b|c"
+  check join(lines("a\nb\n"), "|") == "a|b|"
+  check len(lines("")) == 1
+  check join(words("  the  morning\tloaf "), ",") == "the,morning,loaf"
+  check join(words("one"), ",") == "one"
+  check len(words("")) == 0
+  check len(words("   ")) == 0
+  check slug("The Morning Loaf!") == "the-morning-loaf"
+  check slug("don't stop") == "don-t-stop"
+  check slug("  --Already--Slugged--  ") == "already-slugged"
+  check slug("") == ""
+  check slug("One 2 Three") == "one-2-three"
+}

@@ -1,0 +1,23 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "power",
+  "detail": "claim published by ola:a461907f286bee6d: Juniper & Rye delivers before noon on Saturdays",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "d001edb0d044b1c6f091b3e73494a8dc66c8a29c94cc79de9d1f8759f343f4ec"
+ },
+ {
+  "i": 2,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "d001edb0d044b1c6f091b3e73494a8dc66c8a29c94cc79de9d1f8759f343f4ec",
+  "hash": "071529916381cf116778ad6ee92719a69228cb92740112f8669e6ad166eac58e"
+ }
+]

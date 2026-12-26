@@ -1,0 +1,3 @@
+grant net
+let ch = ws_connect("ws://127.0.0.1:9/nope")
+print ch

@@ -1,0 +1,9 @@
+import "std/text"
+let s = "é😀xy"
+print "len=" + len(s)
+print "s[0]=" + s[0]
+print "s[2]=" + s[2]
+print "slice=" + text.slice(s, 2, 4)
+print "upper=" + upper("café")
+print "iter:"
+for c in s { print "  ch " + c }

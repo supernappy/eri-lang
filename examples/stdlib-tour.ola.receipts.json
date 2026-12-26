@@ -1,0 +1,716 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "vow",
+  "detail": "text__repeat requires held",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "ff40b8885603e3e73547bf6dc7d860abab55f6485d5e09af61a130739049ac31"
+ },
+ {
+  "i": 2,
+  "kind": "vow",
+  "detail": "text__repeat requires held",
+  "prev": "ff40b8885603e3e73547bf6dc7d860abab55f6485d5e09af61a130739049ac31",
+  "hash": "55b5825484d8c09f0f66ec12c4febc10f3a15dcb05d2a7a3bff70bc84d4deace"
+ },
+ {
+  "i": 3,
+  "kind": "vow",
+  "detail": "lists__chunk requires held",
+  "prev": "55b5825484d8c09f0f66ec12c4febc10f3a15dcb05d2a7a3bff70bc84d4deace",
+  "hash": "265e557a06fcbe1671dc66d39e22338846e66dcccc26587357a0d8d4d22ee60a"
+ },
+ {
+  "i": 4,
+  "kind": "vow",
+  "detail": "lists__chunk requires held",
+  "prev": "265e557a06fcbe1671dc66d39e22338846e66dcccc26587357a0d8d4d22ee60a",
+  "hash": "1a1b99a509501a61bdaef97d73ecc51b8e85e8a598eef6fca3fd2e0244b36e4d"
+ },
+ {
+  "i": 5,
+  "kind": "vow",
+  "detail": "lists__chunk requires held",
+  "prev": "1a1b99a509501a61bdaef97d73ecc51b8e85e8a598eef6fca3fd2e0244b36e4d",
+  "hash": "eee70ccb4f92e77ff94321f8aef19571e93a20beaea236c9b71168aad5fe4d59"
+ },
+ {
+  "i": 6,
+  "kind": "vow",
+  "detail": "lists__chunk requires held",
+  "prev": "eee70ccb4f92e77ff94321f8aef19571e93a20beaea236c9b71168aad5fe4d59",
+  "hash": "c65c9ca541883a6053fb36a88e1d042630566c858d5192d426e405f89f5d9c22"
+ },
+ {
+  "i": 7,
+  "kind": "vow",
+  "detail": "lists__chunk requires held",
+  "prev": "c65c9ca541883a6053fb36a88e1d042630566c858d5192d426e405f89f5d9c22",
+  "hash": "ef15155b18caa65acbe8d17b25ffffe8fc944757790e9446cfd6afc85c66741e"
+ },
+ {
+  "i": 8,
+  "kind": "vow",
+  "detail": "lists__max_by requires held",
+  "prev": "ef15155b18caa65acbe8d17b25ffffe8fc944757790e9446cfd6afc85c66741e",
+  "hash": "34491405e0e661560e0cf2d3c459d9ef8948af538332bed4b438a84f311131c2"
+ },
+ {
+  "i": 9,
+  "kind": "vow",
+  "detail": "lists__max_by requires held",
+  "prev": "34491405e0e661560e0cf2d3c459d9ef8948af538332bed4b438a84f311131c2",
+  "hash": "a6a9a5d4b4077ee762a41a0373ec9b254f9aa9ec5f263e9dd5d0630fcda3fc87"
+ },
+ {
+  "i": 10,
+  "kind": "vow",
+  "detail": "lists__max_by requires held",
+  "prev": "a6a9a5d4b4077ee762a41a0373ec9b254f9aa9ec5f263e9dd5d0630fcda3fc87",
+  "hash": "dd83bb8c33f08642898cfa4a6c8e9b581b1c70e6060eaebc4709ba5c7d9ff20c"
+ },
+ {
+  "i": 11,
+  "kind": "vow",
+  "detail": "lists__max_by requires held",
+  "prev": "dd83bb8c33f08642898cfa4a6c8e9b581b1c70e6060eaebc4709ba5c7d9ff20c",
+  "hash": "498931575e185cf4c0abcb66bb38734f79ed6be713ef6433dea254e2fd442962"
+ },
+ {
+  "i": 12,
+  "kind": "vow",
+  "detail": "math__clamp requires held",
+  "prev": "498931575e185cf4c0abcb66bb38734f79ed6be713ef6433dea254e2fd442962",
+  "hash": "a2b7e237703e11928866ad950d1b33ae35cf2e2ddf6a60fc5024340e85620718"
+ },
+ {
+  "i": 13,
+  "kind": "vow",
+  "detail": "math__clamp requires held",
+  "prev": "a2b7e237703e11928866ad950d1b33ae35cf2e2ddf6a60fc5024340e85620718",
+  "hash": "1b2dca15c362570d5ce4c76a07b68dee73a03cfb2fb18bda1f3583fd10804408"
+ },
+ {
+  "i": 14,
+  "kind": "vow",
+  "detail": "math__clamp requires held",
+  "prev": "1b2dca15c362570d5ce4c76a07b68dee73a03cfb2fb18bda1f3583fd10804408",
+  "hash": "b75be129c36ffbf423aa508cfbc54061b0f0c8f02944642641fc0376831430c0"
+ },
+ {
+  "i": 15,
+  "kind": "vow",
+  "detail": "math__pow_int requires held",
+  "prev": "b75be129c36ffbf423aa508cfbc54061b0f0c8f02944642641fc0376831430c0",
+  "hash": "ed97fb2518a13affe21472f382c972595a56c16a35e03b8bdc44ee4a4dfe58d2"
+ },
+ {
+  "i": 16,
+  "kind": "vow",
+  "detail": "math__pow_int requires held",
+  "prev": "ed97fb2518a13affe21472f382c972595a56c16a35e03b8bdc44ee4a4dfe58d2",
+  "hash": "4e3f08410da0dd9f192f74f044ad445d5801c19f76a24bcedc6d3f10ea6c1de2"
+ },
+ {
+  "i": 17,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "4e3f08410da0dd9f192f74f044ad445d5801c19f76a24bcedc6d3f10ea6c1de2",
+  "hash": "176235541aaedd3caff4f27ad8110595b8e7bcea9c22020834c33b6e82e6e4eb"
+ },
+ {
+  "i": 18,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "176235541aaedd3caff4f27ad8110595b8e7bcea9c22020834c33b6e82e6e4eb",
+  "hash": "0e29086d3d0745eafc36d439a9c920a99f0cfad3fede6889bde28a2fff77f6b9"
+ },
+ {
+  "i": 19,
+  "kind": "vow",
+  "detail": "math__avg requires held",
+  "prev": "0e29086d3d0745eafc36d439a9c920a99f0cfad3fede6889bde28a2fff77f6b9",
+  "hash": "e16b3a5511f5354488efd1c03ac622ef1ff3fd9a51bb1ac603246c7b336f29eb"
+ },
+ {
+  "i": 20,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "e16b3a5511f5354488efd1c03ac622ef1ff3fd9a51bb1ac603246c7b336f29eb",
+  "hash": "8f16f0cd58b3983915ad046c8f6eba014737e174b0ac3078eb4252f91a77297c"
+ },
+ {
+  "i": 21,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "8f16f0cd58b3983915ad046c8f6eba014737e174b0ac3078eb4252f91a77297c",
+  "hash": "97b8d6f0a2dd2a39d879e11338b31bbbf499d72c50bbdcc8e73b7e472962bb6b"
+ },
+ {
+  "i": 22,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "97b8d6f0a2dd2a39d879e11338b31bbbf499d72c50bbdcc8e73b7e472962bb6b",
+  "hash": "d6156c3f094e97fde27ac4dd999082bfeb56dae0687d1095e889c8c1826680c0"
+ },
+ {
+  "i": 23,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "d6156c3f094e97fde27ac4dd999082bfeb56dae0687d1095e889c8c1826680c0",
+  "hash": "ba3d692012999f04729f426260f30892c70d51414c865ce7e7de27f903381683"
+ },
+ {
+  "i": 24,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "ba3d692012999f04729f426260f30892c70d51414c865ce7e7de27f903381683",
+  "hash": "042dc3d55c20125b3a00c32ea71ffea032312216e2356380e2d2fc3097525f00"
+ },
+ {
+  "i": 25,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "042dc3d55c20125b3a00c32ea71ffea032312216e2356380e2d2fc3097525f00",
+  "hash": "d1b46898bb39526d2db4cb834b30f91a9ac4af1a04c9158e394e64e4ee0ae717"
+ },
+ {
+  "i": 26,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "d1b46898bb39526d2db4cb834b30f91a9ac4af1a04c9158e394e64e4ee0ae717",
+  "hash": "d704d01a251318c44175e6e31cf4491bca98fda75ffcec08b6a5480c31106932"
+ },
+ {
+  "i": 27,
+  "kind": "vow",
+  "detail": "math__floor requires held",
+  "prev": "d704d01a251318c44175e6e31cf4491bca98fda75ffcec08b6a5480c31106932",
+  "hash": "879be6df4bb266b6ca7f05c7aa68876bffea04e25a6a535727b12ec929d80d35"
+ },
+ {
+  "i": 28,
+  "kind": "vow",
+  "detail": "math__sqrt requires held",
+  "prev": "879be6df4bb266b6ca7f05c7aa68876bffea04e25a6a535727b12ec929d80d35",
+  "hash": "2746427491fdf061b6c414e658516a67d77e05f060778eae67d3c0da92693d96"
+ },
+ {
+  "i": 29,
+  "kind": "vow",
+  "detail": "math__sqrt requires held",
+  "prev": "2746427491fdf061b6c414e658516a67d77e05f060778eae67d3c0da92693d96",
+  "hash": "74eac08a4970e8db334c9b46a8a95bca2e320348928d379bfa43466edfa37c11"
+ },
+ {
+  "i": 30,
+  "kind": "vow",
+  "detail": "math__sqrt requires held",
+  "prev": "74eac08a4970e8db334c9b46a8a95bca2e320348928d379bfa43466edfa37c11",
+  "hash": "930f8a86d11aa5bc699b025fed30dd498bf70f67ccf940da7c59fd913941760a"
+ },
+ {
+  "i": 31,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "930f8a86d11aa5bc699b025fed30dd498bf70f67ccf940da7c59fd913941760a",
+  "hash": "3b468fb86c8980a024df64623890f56546751c84a6483aff7128a57d5f2c7c3e"
+ },
+ {
+  "i": 32,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "3b468fb86c8980a024df64623890f56546751c84a6483aff7128a57d5f2c7c3e",
+  "hash": "93fe9ec9d98637f485adbb9a20fc41f9454641cb0b18583735e160ba109b76e3"
+ },
+ {
+  "i": 33,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "93fe9ec9d98637f485adbb9a20fc41f9454641cb0b18583735e160ba109b76e3",
+  "hash": "ac9acf6219e965a5bbff7858aa6364f324c5e6e5fe0ffa8d162c9cb88349e684"
+ },
+ {
+  "i": 34,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "ac9acf6219e965a5bbff7858aa6364f324c5e6e5fe0ffa8d162c9cb88349e684",
+  "hash": "1e02b5a0a222763d86caa25553fb7910c39e5bb33525fe23b0c8c3a901d110f1"
+ },
+ {
+  "i": 35,
+  "kind": "vow",
+  "detail": "math__log10 requires held",
+  "prev": "1e02b5a0a222763d86caa25553fb7910c39e5bb33525fe23b0c8c3a901d110f1",
+  "hash": "c929a838680a3389d67bcae8cff736db3eb5935544b23a2500b355dbfacc24ec"
+ },
+ {
+  "i": 36,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "c929a838680a3389d67bcae8cff736db3eb5935544b23a2500b355dbfacc24ec",
+  "hash": "802341a4f599ae0f391a88e20ee0429e68cb28f631073a83799b6a5c508f147c"
+ },
+ {
+  "i": 37,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "802341a4f599ae0f391a88e20ee0429e68cb28f631073a83799b6a5c508f147c",
+  "hash": "feae3b7ec4c392038f70c0942714fc4d04d8cb83c4ca1eca247408b68a1a853b"
+ },
+ {
+  "i": 38,
+  "kind": "vow",
+  "detail": "math__log10 requires held",
+  "prev": "feae3b7ec4c392038f70c0942714fc4d04d8cb83c4ca1eca247408b68a1a853b",
+  "hash": "03c040fd5b1b561b297f78e10114dacc76e57ffc6f6be9eeccc3da4c48c05997"
+ },
+ {
+  "i": 39,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "03c040fd5b1b561b297f78e10114dacc76e57ffc6f6be9eeccc3da4c48c05997",
+  "hash": "d6e5c7c75265ddd4ce0cadbe85a854d02b5d92420297e2be2a39d287612d72be"
+ },
+ {
+  "i": 40,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "d6e5c7c75265ddd4ce0cadbe85a854d02b5d92420297e2be2a39d287612d72be",
+  "hash": "4c06e83581c5f5cab9ac5e03803a946e449559ffba8a61e13023b5727c23fc8a"
+ },
+ {
+  "i": 41,
+  "kind": "vow",
+  "detail": "math__pow requires held",
+  "prev": "4c06e83581c5f5cab9ac5e03803a946e449559ffba8a61e13023b5727c23fc8a",
+  "hash": "1fc04643cc29f4dfc15d2391c8f20481204c6e2d815b03df6c6b81f348bfc858"
+ },
+ {
+  "i": 42,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "1fc04643cc29f4dfc15d2391c8f20481204c6e2d815b03df6c6b81f348bfc858",
+  "hash": "fdd3a91d5038f5f9ff22fe69b31bf9d719b27ca3d09fedee05c84d0e4506f7fc"
+ },
+ {
+  "i": 43,
+  "kind": "vow",
+  "detail": "math__pow requires held",
+  "prev": "fdd3a91d5038f5f9ff22fe69b31bf9d719b27ca3d09fedee05c84d0e4506f7fc",
+  "hash": "5a74546fd9bf177623df9a750bcf8c72b8a667eb7d4ce0da83ca539323986122"
+ },
+ {
+  "i": 44,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "5a74546fd9bf177623df9a750bcf8c72b8a667eb7d4ce0da83ca539323986122",
+  "hash": "34def30148c70e5dced70b71ea7292ce2eb83e469b95f89b86578d14ef2b4c99"
+ },
+ {
+  "i": 45,
+  "kind": "vow",
+  "detail": "math__pow requires held",
+  "prev": "34def30148c70e5dced70b71ea7292ce2eb83e469b95f89b86578d14ef2b4c99",
+  "hash": "c5b83d781321ab879af668cd63c93c8db4daed0adbf33edaf3290e7d3224c482"
+ },
+ {
+  "i": 46,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "c5b83d781321ab879af668cd63c93c8db4daed0adbf33edaf3290e7d3224c482",
+  "hash": "d1ba964501be510465138dc0e596e7f6aeb9dc03e1c99b7688af2cff930f1cc5"
+ },
+ {
+  "i": 47,
+  "kind": "vow",
+  "detail": "math__pow requires held",
+  "prev": "d1ba964501be510465138dc0e596e7f6aeb9dc03e1c99b7688af2cff930f1cc5",
+  "hash": "ef79fd752021500ccaff68d36db6b371dfe5be1b4dbbb560f440c3b6c7c3c9a0"
+ },
+ {
+  "i": 48,
+  "kind": "vow",
+  "detail": "math__ln requires held",
+  "prev": "ef79fd752021500ccaff68d36db6b371dfe5be1b4dbbb560f440c3b6c7c3c9a0",
+  "hash": "a1c97fb707b50679231be145f0d861e71fe5ae4c8e3ed1ef8e19220adeabebcc"
+ },
+ {
+  "i": 49,
+  "kind": "vow",
+  "detail": "math__rand_int requires held",
+  "prev": "a1c97fb707b50679231be145f0d861e71fe5ae4c8e3ed1ef8e19220adeabebcc",
+  "hash": "a1985d585bb261f78a2f8dfa13564fb7feb9010f4e639fec71cf504348025a00"
+ },
+ {
+  "i": 50,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "a1985d585bb261f78a2f8dfa13564fb7feb9010f4e639fec71cf504348025a00",
+  "hash": "43174ac34c535e3ab16cd338252a8335257c8531b578360f51da5bd18119bca3"
+ },
+ {
+  "i": 51,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "43174ac34c535e3ab16cd338252a8335257c8531b578360f51da5bd18119bca3",
+  "hash": "b573b71c32a276931c81d3b38050041096a40bb1461e20679ebb8f00ebf95c28"
+ },
+ {
+  "i": 52,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "b573b71c32a276931c81d3b38050041096a40bb1461e20679ebb8f00ebf95c28",
+  "hash": "a26e509ce01868e83306150868d5a6b5bc45d2ff1580d8b6a3130accb376189d"
+ },
+ {
+  "i": 53,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "a26e509ce01868e83306150868d5a6b5bc45d2ff1580d8b6a3130accb376189d",
+  "hash": "ab03084ffeca350e5d38dad14eb16982551b6c0d656c872dac0b896941431d2f"
+ },
+ {
+  "i": 54,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "ab03084ffeca350e5d38dad14eb16982551b6c0d656c872dac0b896941431d2f",
+  "hash": "a91058efe37dafde5a37f3d19d2eac3b6c6798a4e017b21ecc63f0f4a4573d6e"
+ },
+ {
+  "i": 55,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "a91058efe37dafde5a37f3d19d2eac3b6c6798a4e017b21ecc63f0f4a4573d6e",
+  "hash": "a304f243b55d42584bf5779512b1698f8bc07f0e756e8e5613b9e4250220372f"
+ },
+ {
+  "i": 56,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "a304f243b55d42584bf5779512b1698f8bc07f0e756e8e5613b9e4250220372f",
+  "hash": "df719ce1e6a647f529a84cd9948c899406c07fdbe12984323d9fb9feec7e0422"
+ },
+ {
+  "i": 57,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "df719ce1e6a647f529a84cd9948c899406c07fdbe12984323d9fb9feec7e0422",
+  "hash": "dc16cad6cefd97030f139798ce07ddfab292745f627d9c061d5696f5ba45e1e6"
+ },
+ {
+  "i": 58,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "dc16cad6cefd97030f139798ce07ddfab292745f627d9c061d5696f5ba45e1e6",
+  "hash": "e89de28cc84e4405dd6e40e8ebaf0ab856c8f19802048d3812f855676a49e410"
+ },
+ {
+  "i": 59,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "e89de28cc84e4405dd6e40e8ebaf0ab856c8f19802048d3812f855676a49e410",
+  "hash": "4bbd8b6cb7b1d5f0750a48ceb9f997c9f03e4ac08a1679c6dfc90aa4b9a1e873"
+ },
+ {
+  "i": 60,
+  "kind": "vow",
+  "detail": "time__start_of_day requires held",
+  "prev": "4bbd8b6cb7b1d5f0750a48ceb9f997c9f03e4ac08a1679c6dfc90aa4b9a1e873",
+  "hash": "434ffc733f0395f9b583aa7352944eeedd63c5a4b9452180b0a667e36b33df41"
+ },
+ {
+  "i": 61,
+  "kind": "vow",
+  "detail": "time__start_of_day requires held",
+  "prev": "434ffc733f0395f9b583aa7352944eeedd63c5a4b9452180b0a667e36b33df41",
+  "hash": "dd79041430015b6235ae9c56a2d7cd243f383f524c2637da2668d95b064138cf"
+ },
+ {
+  "i": 62,
+  "kind": "vow",
+  "detail": "time__start_of_day requires held",
+  "prev": "dd79041430015b6235ae9c56a2d7cd243f383f524c2637da2668d95b064138cf",
+  "hash": "d4f00c9e266d695691664d006d43c0c0e952ce91d77dae58b92497780a59ab9e"
+ },
+ {
+  "i": 63,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "d4f00c9e266d695691664d006d43c0c0e952ce91d77dae58b92497780a59ab9e",
+  "hash": "aff534ea0fd9ced31e5307aeaab8f8a55cc80262e2e54fb0ba432cbb8a4c1f79"
+ },
+ {
+  "i": 64,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "aff534ea0fd9ced31e5307aeaab8f8a55cc80262e2e54fb0ba432cbb8a4c1f79",
+  "hash": "50b8a57bde524c6f7e6c0248a51eb7b833d28d338761ef4b797f6670d6018f9d"
+ },
+ {
+  "i": 65,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "50b8a57bde524c6f7e6c0248a51eb7b833d28d338761ef4b797f6670d6018f9d",
+  "hash": "9ae327a18022b43dcf923ac9c8dd9bc523312b2fd215dba102bad6b781010442"
+ },
+ {
+  "i": 66,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "9ae327a18022b43dcf923ac9c8dd9bc523312b2fd215dba102bad6b781010442",
+  "hash": "3d228b8274006f4907f64894f18de5dd2cbc89135be6feef5e70be7076b2e83f"
+ },
+ {
+  "i": 67,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "3d228b8274006f4907f64894f18de5dd2cbc89135be6feef5e70be7076b2e83f",
+  "hash": "a22fdd71f5484d96c20e3c8b968fe068d2bd88ad6aab2fa04185ac26db6c041f"
+ },
+ {
+  "i": 68,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "a22fdd71f5484d96c20e3c8b968fe068d2bd88ad6aab2fa04185ac26db6c041f",
+  "hash": "c93c351116340270011a2076bebd6400a104bed08a842dce3ceb26cc00415a57"
+ },
+ {
+  "i": 69,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "c93c351116340270011a2076bebd6400a104bed08a842dce3ceb26cc00415a57",
+  "hash": "079eb8d9a21f90221618e57765ac7330fceec798fed5c64739f125af2265b451"
+ },
+ {
+  "i": 70,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "079eb8d9a21f90221618e57765ac7330fceec798fed5c64739f125af2265b451",
+  "hash": "ce0a95fcc1e3e6251ca9e6612c4706696b7997885f59f7d5e98b43dbae89fa2e"
+ },
+ {
+  "i": 71,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "ce0a95fcc1e3e6251ca9e6612c4706696b7997885f59f7d5e98b43dbae89fa2e",
+  "hash": "1f68336ebdada8c4969dbd11543671941bf6d8a3a3e4da4966ded9c60cbba2b4"
+ },
+ {
+  "i": 72,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "1f68336ebdada8c4969dbd11543671941bf6d8a3a3e4da4966ded9c60cbba2b4",
+  "hash": "184aec68851bcb36c2062557b39bb300b809c5be4d1faf47f015fc2e192b3e44"
+ },
+ {
+  "i": 73,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "184aec68851bcb36c2062557b39bb300b809c5be4d1faf47f015fc2e192b3e44",
+  "hash": "aa3177213bf2a61a708fb26ee050485e41e769149eb3df4b64c60a89c6fbddb0"
+ },
+ {
+  "i": 74,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "aa3177213bf2a61a708fb26ee050485e41e769149eb3df4b64c60a89c6fbddb0",
+  "hash": "067b9e8be91acf27c5c9bfcdadec8e062e33448a5e1aeaf131deb7bd7ed2e15f"
+ },
+ {
+  "i": 75,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "067b9e8be91acf27c5c9bfcdadec8e062e33448a5e1aeaf131deb7bd7ed2e15f",
+  "hash": "6f2642a577e20cd6e909dad5f162b162cabe76c6cd219d1a6a1c9a575fec4173"
+ },
+ {
+  "i": 76,
+  "kind": "vow",
+  "detail": "time__add_months requires held",
+  "prev": "6f2642a577e20cd6e909dad5f162b162cabe76c6cd219d1a6a1c9a575fec4173",
+  "hash": "65e3a8cadff830a9aad47f0efd415e5b35370c3714ab8145fd4f09c699431712"
+ },
+ {
+  "i": 77,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "65e3a8cadff830a9aad47f0efd415e5b35370c3714ab8145fd4f09c699431712",
+  "hash": "c0eaa150d25543ed1ef7c359784381f9ba7d61540d000d7901d7c23320f3646c"
+ },
+ {
+  "i": 78,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "c0eaa150d25543ed1ef7c359784381f9ba7d61540d000d7901d7c23320f3646c",
+  "hash": "55f86ad96d87f39e91b613a5d6d4f508e3553871b0ed01ded78cdb249fc03647"
+ },
+ {
+  "i": 79,
+  "kind": "vow",
+  "detail": "time__add_months requires held",
+  "prev": "55f86ad96d87f39e91b613a5d6d4f508e3553871b0ed01ded78cdb249fc03647",
+  "hash": "7a1f618bcbedf335f422a5df74602579ef9879789b02afab590ad15e977c8ffe"
+ },
+ {
+  "i": 80,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "7a1f618bcbedf335f422a5df74602579ef9879789b02afab590ad15e977c8ffe",
+  "hash": "dc410dda18c160278d05af3c1b773e88286d577297279f916e35e9dce9b1ddfa"
+ },
+ {
+  "i": 81,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "dc410dda18c160278d05af3c1b773e88286d577297279f916e35e9dce9b1ddfa",
+  "hash": "f97c1fe689f9ea81d25776ef1babffd710f842f97f83b3b4b6beb7dc3fddc072"
+ },
+ {
+  "i": 82,
+  "kind": "vow",
+  "detail": "time__add_months requires held",
+  "prev": "f97c1fe689f9ea81d25776ef1babffd710f842f97f83b3b4b6beb7dc3fddc072",
+  "hash": "bb0704adb1c314e5aa5bfde096f1260942b74dbef28b26a918b4700698aeadc3"
+ },
+ {
+  "i": 83,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "bb0704adb1c314e5aa5bfde096f1260942b74dbef28b26a918b4700698aeadc3",
+  "hash": "b7449dc876b484516597227f2929ca7aa3560e4f06f0e46d8efa93231753d546"
+ },
+ {
+  "i": 84,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "b7449dc876b484516597227f2929ca7aa3560e4f06f0e46d8efa93231753d546",
+  "hash": "cae3efb3f608706098a44c85c2e71c50de972c14ed34ad48b6a36ddcdfd6e9af"
+ },
+ {
+  "i": 85,
+  "kind": "vow",
+  "detail": "time__add_months requires held",
+  "prev": "cae3efb3f608706098a44c85c2e71c50de972c14ed34ad48b6a36ddcdfd6e9af",
+  "hash": "92644c504f6678f8204bfcad0bc3a452e0be6fd3bb1e0ba23a51cef0dcc00260"
+ },
+ {
+  "i": 86,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "92644c504f6678f8204bfcad0bc3a452e0be6fd3bb1e0ba23a51cef0dcc00260",
+  "hash": "5a09257904cc354d60ea19d0f697f58b100354819917da0335c40cdc4702299f"
+ },
+ {
+  "i": 87,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "5a09257904cc354d60ea19d0f697f58b100354819917da0335c40cdc4702299f",
+  "hash": "e802d94a3b95f54e6bbb5411b7bf1585341616dbd00458566ed50cb401470424"
+ },
+ {
+  "i": 88,
+  "kind": "vow",
+  "detail": "time__add_years requires held",
+  "prev": "e802d94a3b95f54e6bbb5411b7bf1585341616dbd00458566ed50cb401470424",
+  "hash": "9df4ddba229dfd4245b370f11742780e7a0e25384eb8e3c45652511ff26713a7"
+ },
+ {
+  "i": 89,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "9df4ddba229dfd4245b370f11742780e7a0e25384eb8e3c45652511ff26713a7",
+  "hash": "bae19299c2fdd5f118a475002b010d779ff14490f0714aec088bbe3f5f861faf"
+ },
+ {
+  "i": 90,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "bae19299c2fdd5f118a475002b010d779ff14490f0714aec088bbe3f5f861faf",
+  "hash": "18d6a3e74d10dfb71a01c6429cce7dd4c6329b8921153545fdd446f245467b32"
+ },
+ {
+  "i": 91,
+  "kind": "vow",
+  "detail": "time__add_years requires held",
+  "prev": "18d6a3e74d10dfb71a01c6429cce7dd4c6329b8921153545fdd446f245467b32",
+  "hash": "db52fc6ea79c10bf1afa79100dbddba33a9dd46ad06d05f5d2646d28877375f7"
+ },
+ {
+  "i": 92,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "db52fc6ea79c10bf1afa79100dbddba33a9dd46ad06d05f5d2646d28877375f7",
+  "hash": "ad404697f0621d495b54b13f0106940c2c4d578243f2a4d7bd4e85d42cad22a2"
+ },
+ {
+  "i": 93,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "ad404697f0621d495b54b13f0106940c2c4d578243f2a4d7bd4e85d42cad22a2",
+  "hash": "e1338552f4159e0b759ebc9321b18aeae4d2d6093df07645f24dd981e72a9068"
+ },
+ {
+  "i": 94,
+  "kind": "vow",
+  "detail": "time__add_years requires held",
+  "prev": "e1338552f4159e0b759ebc9321b18aeae4d2d6093df07645f24dd981e72a9068",
+  "hash": "20093415084abb813df440bd9f66522d763e5f9cce3ab2b835b4ac1c0e394d9e"
+ },
+ {
+  "i": 95,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "20093415084abb813df440bd9f66522d763e5f9cce3ab2b835b4ac1c0e394d9e",
+  "hash": "e0559128720f30fb0f519f65c3b0f564102acf8ce9adf32d9f7ba714ff05ad5f"
+ },
+ {
+  "i": 96,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "e0559128720f30fb0f519f65c3b0f564102acf8ce9adf32d9f7ba714ff05ad5f",
+  "hash": "e50bacaf0022d44cbbf38368a6a47760cf0123652cbf4b9f208cb52b94cb7631"
+ },
+ {
+  "i": 97,
+  "kind": "vow",
+  "detail": "math__avg requires held",
+  "prev": "e50bacaf0022d44cbbf38368a6a47760cf0123652cbf4b9f208cb52b94cb7631",
+  "hash": "a3b04cf32debff66eef58aa6f5b22b8193e63d704e95d0242e731240dbc9ae03"
+ },
+ {
+  "i": 98,
+  "kind": "vow",
+  "detail": "math__clamp requires held",
+  "prev": "a3b04cf32debff66eef58aa6f5b22b8193e63d704e95d0242e731240dbc9ae03",
+  "hash": "26c466b4ffbace8cc8707a0a6eef1b39d6de32182ebe59dfe095745d1391d4c1"
+ },
+ {
+  "i": 99,
+  "kind": "vow",
+  "detail": "time__parts requires held",
+  "prev": "26c466b4ffbace8cc8707a0a6eef1b39d6de32182ebe59dfe095745d1391d4c1",
+  "hash": "474eb02c55f0c464364de14be2a99121e201e60f4a1a2ac1ef6094fc5536f38a"
+ },
+ {
+  "i": 100,
+  "kind": "vow",
+  "detail": "time__human requires held",
+  "prev": "474eb02c55f0c464364de14be2a99121e201e60f4a1a2ac1ef6094fc5536f38a",
+  "hash": "e9f90bf46afd887e70f81c233c924af2e7305fae08e1f55f6cf7b8942ad974ac"
+ },
+ {
+  "i": 101,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "e9f90bf46afd887e70f81c233c924af2e7305fae08e1f55f6cf7b8942ad974ac",
+  "hash": "f8fd67023a971c775a9bf8c155ed06e502d46f5e8f5f58d531027fa7e4fc5b87"
+ }
+]

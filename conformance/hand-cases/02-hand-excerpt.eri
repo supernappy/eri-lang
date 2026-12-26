@@ -1,0 +1,7 @@
+grant hand
+budget hand 10
+hand root "root"
+hand allow "echo"
+hand excerpt 5
+let r = hand_run(["echo", "hello hand"])
+print r.stdout

@@ -1,0 +1,4 @@
+let t = tensor([0 - 1, 0, 2])
+print relu(t)
+print "mse=" + tmse(tensor([1, 2]), tensor([1, 2]))
+print softmax(tensor([1, 1]))

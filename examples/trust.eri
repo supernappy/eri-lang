@@ -1,0 +1,14 @@
+# Trust — claims about claims. A claim's author cannot lift
+# their own standing; only other verified voices count.
+
+grant identity
+
+let mine = claim("Juniper & Rye delivers before noon on Saturdays")
+print "claim " + mine.id + " by " + mine.by
+
+let self = endorse(mine.id, "we really do")
+print "self-endorsement published by " + self.by
+
+let t = trust(mine.id)
+print "endorsements that count: " + t.endorsements
+print "standing: " + t.standing

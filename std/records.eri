@@ -1,0 +1,116 @@
+# std/records — working with records: safe reads, key sets,
+# merges and projections. Born in the v2.1 library growth
+# (Eri improvements item 5).
+#
+# Why has_key scans keys(): reading a missing record key FAULTS
+# in Eri ("cannot read index … here") — a record read is a claim
+# the key exists. So get_or never guesses: it proves the key is
+# present first, and only then reads it. Every function here is
+# proven by the examples at the bottom, which run at import.
+
+import "std/lists"
+
+fn has_key(rec, k) {
+  for key in keys(rec) {
+    if key == k {
+      return true
+    }
+  }
+  return false
+}
+
+fn get_or(rec, k, dflt) {
+  if has_key(rec, k) {
+    return rec[k]
+  }
+  return dflt
+}
+
+fn keys_sorted(rec) {
+  return lists.sort(keys(rec))
+}
+
+fn merge(a, b) {
+  let out = {}
+  for k in keys(a) {
+    out[k] = a[k]
+  }
+  for k in keys(b) {
+    out[k] = b[k]
+  }
+  return out
+}
+
+fn pick(rec, ks) {
+  let out = {}
+  for k in ks {
+    if has_key(rec, k) {
+      out[k] = rec[k]
+    }
+  }
+  return out
+}
+
+fn omit(rec, ks) {
+  let out = {}
+  for k in keys(rec) {
+    if not lists.has(ks, k) {
+      out[k] = rec[k]
+    }
+  }
+  return out
+}
+
+fn values(rec) {
+  let out = []
+  for k in keys_sorted(rec) {
+    push(out, rec[k])
+  }
+  return out
+}
+
+fn merge_deep(a, b) {
+  let out = {}
+  for k in keys(a) {
+    out[k] = a[k]
+  }
+  for k in keys(b) {
+    if has_key(out, k) and type_of(out[k]) == "record" and type_of(b[k]) == "record" {
+      out[k] = merge_deep(out[k], b[k])
+    } else {
+      out[k] = b[k]
+    }
+  }
+  return out
+}
+
+example "records at work" {
+  check has_key({a: 1}, "a") == true
+  check has_key({a: 1}, "b") == false
+  check has_key({}, "a") == false
+  check get_or({a: 1}, "a", 9) == 1
+  check get_or({a: 1}, "b", 9) == 9
+  check get_or({}, "x", "none") == "none"
+  check join(keys_sorted({b: 1, a: 2, c: 3}), ",") == "a,b,c"
+  check join(keys_sorted({}), ",") == ""
+  check merge({a: 1, b: 2}, {b: 3, c: 4}).a == 1
+  check merge({a: 1, b: 2}, {b: 3, c: 4}).b == 3
+  check merge({a: 1, b: 2}, {b: 3, c: 4}).c == 4
+  check len(keys(merge({a: 1}, {b: 2}))) == 2
+  check join(keys_sorted(pick({a: 1, b: 2, c: 3}, ["a", "c"])), ",") == "a,c"
+  check pick({a: 1, b: 2}, ["a"]).a == 1
+  check len(keys(pick({a: 1}, ["a", "z"]))) == 1
+  check join(keys_sorted(omit({a: 1, b: 2, c: 3}, ["b"])), ",") == "a,c"
+  check omit({a: 1, b: 2}, ["b"]).a == 1
+  check len(keys(omit({a: 1}, ["a"]))) == 0
+}
+
+example "records breadth" {
+  check join(values({b: 2, a: 1}), ",") == "1,2"
+  check len(values({})) == 0
+  check merge_deep({a: {x: 1, y: 2}}, {a: {y: 3, z: 4}}).a.x == 1
+  check merge_deep({a: {x: 1, y: 2}}, {a: {y: 3, z: 4}}).a.y == 3
+  check merge_deep({a: {x: 1, y: 2}}, {a: {y: 3, z: 4}}).a.z == 4
+  check merge_deep({a: 1}, {a: {b: 2}}).a.b == 2
+  check merge_deep({a: {b: 2}}, {a: 5}).a == 5
+}

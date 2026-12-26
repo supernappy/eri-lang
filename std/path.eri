@@ -1,0 +1,220 @@
+# std/path — file paths as pure text. Born in the v2.2 breadth
+# growth (Eri improvements item 6).
+#
+# Every function here is text in, text out: this module holds
+# NO grants and touches NO filesystem — it knows the SHAPE of
+# a path, never whether anything lives at one (that is
+# stat_file's job, in the program that holds the grant). The
+# separator is "/": the fleet's world is POSIX, and a path with
+# "\" in it is just a name with an odd character here.
+#
+# The rules, stated once: split drops empty segments ("a//b"
+# is ["a", "b"], and "/" splits to []); join re-joins segments
+# with single slashes and keeps a leading "/" iff the first
+# part had one; dirname/basename treat a trailing slash as
+# decoration ("a/b/" names the same path as "a/b"); extname is
+# the last dot of the basename onward (".txt"), and a leading
+# dot is not an extension (".ola" the whole name has extname
+# ""); normalize resolves "." and ".." TEXTUALLY — ".." at the
+# root of an absolute path is dropped, leading ".." of a
+# relative path is kept, and no symlink is ever consulted
+# (there is no filesystem here to consult).
+
+fn _sub(s, a, b) {
+  let out = ""
+  let i = a
+  while i < b {
+    out = out + s[i]
+    i = i + 1
+  }
+  return out
+}
+
+fn _rstrip_slash(p) {
+  let end = len(p)
+  while end > 1 and p[end - 1] == "/" {
+    end = end - 1
+  }
+  return _sub(p, 0, end)
+}
+
+fn split(p) {
+  let out = []
+  let cur = ""
+  let i = 0
+  while i < len(p) {
+    if p[i] == "/" {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    } else {
+      cur = cur + p[i]
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn is_abs(p) {
+  return len(p) > 0 and p[0] == "/"
+}
+
+fn join(parts) {
+  let out = ""
+  let abs = false
+  let first = true
+  for part in parts {
+    if len(part) > 0 {
+      if first and is_abs(part) {
+        abs = true
+      }
+      first = false
+      let seg = part
+      while len(seg) > 0 and seg[0] == "/" {
+        seg = _sub(seg, 1, len(seg))
+      }
+      while len(seg) > 0 and seg[len(seg) - 1] == "/" {
+        seg = _sub(seg, 0, len(seg) - 1)
+      }
+      if len(seg) > 0 {
+        if len(out) > 0 {
+          out = out + "/"
+        }
+        out = out + seg
+      }
+    }
+  }
+  if abs {
+    return "/" + out
+  }
+  return out
+}
+
+fn basename(p) {
+  let q = _rstrip_slash(p)
+  let segs = split(q)
+  if len(segs) == 0 {
+    return ""
+  }
+  return segs[len(segs) - 1]
+}
+
+fn dirname(p) {
+  let q = _rstrip_slash(p)
+  let segs = split(q)
+  if len(segs) <= 1 {
+    if is_abs(q) {
+      return "/"
+    }
+    return "."
+  }
+  let kept = []
+  let i = 0
+  while i < len(segs) - 1 {
+    push(kept, segs[i])
+    i = i + 1
+  }
+  if is_abs(q) {
+    return "/" + join(kept)
+  }
+  return join(kept)
+}
+
+fn _dot_at(base) {
+  let i = len(base) - 1
+  while i > 0 {
+    if base[i] == "." {
+      return i
+    }
+    i = i - 1
+  }
+  return -1
+}
+
+fn extname(p) {
+  let base = basename(p)
+  let at = _dot_at(base)
+  if at < 0 {
+    return ""
+  }
+  return _sub(base, at, len(base))
+}
+
+fn stem(p) {
+  let base = basename(p)
+  let at = _dot_at(base)
+  if at < 0 {
+    return base
+  }
+  return _sub(base, 0, at)
+}
+
+fn normalize(p) {
+  let out = []
+  for seg in split(p) {
+    if seg != "." {
+      if seg == ".." {
+        if len(out) > 0 and out[len(out) - 1] != ".." {
+          let kept = []
+          let i = 0
+          while i < len(out) - 1 {
+            push(kept, out[i])
+            i = i + 1
+          }
+          out = kept
+        } else {
+          if not is_abs(p) {
+            push(out, seg)
+          }
+        }
+      } else {
+        push(out, seg)
+      }
+    }
+  }
+  let body = join(out)
+  if is_abs(p) {
+    if len(body) == 0 {
+      return "/"
+    }
+    return "/" + body
+  }
+  if len(body) == 0 {
+    return "."
+  }
+  return body
+}
+
+example "paths as text" {
+  check len(split("a/b/c")) == 3
+  check split("a/b/c")[1] == "b"
+  check len(split("/")) == 0
+  check join(["a", "b", "c.txt"]) == "a/b/c.txt"
+  check join(["a/", "/b"]) == "a/b"
+  check join(["/a", "b"]) == "/a/b"
+  check join([]) == ""
+  check basename("a/b/c.txt") == "c.txt"
+  check basename("a/b/") == "b"
+  check dirname("a/b/c.txt") == "a/b"
+  check dirname("c.txt") == "."
+  check dirname("/c.txt") == "/"
+  check extname("a/b/c.txt") == ".txt"
+  check extname("a/b/c") == ""
+  check extname(".ola") == ""
+  check extname("a.tar.gz") == ".gz"
+  check stem("a/b/c.txt") == "c"
+  check stem("a.tar.gz") == "a.tar"
+  check is_abs("/a/b") == true
+  check is_abs("a/b") == false
+  check is_abs("") == false
+  check normalize("a/./b/../c") == "a/c"
+  check normalize("/a/../../b") == "/b"
+  check normalize("../a") == "../a"
+  check normalize("a/../../b") == "../b"
+  check normalize("/") == "/"
+  check normalize("") == "."
+}

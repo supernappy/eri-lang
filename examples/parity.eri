@@ -1,0 +1,39 @@
+# The parity surface (v1.15, stone #25) — the working set a
+# NumPy user reaches for, under the shape contract: a STATED
+# broadcast rule, slicing and stacking with named faults,
+# seeded random tensors that replay exactly, the LU family
+# (tsolve / tdet / tinv), the real-input rfft, and .npy
+# save/load — the byte-for-byte handoff with NumPy itself.
+
+grant files
+
+# Broadcasting, stated: [2, 3] against [2, 1] — the 1
+# stretches, the receipt names both shapes.
+let grid = tensor([[1, 2, 3], [4, 5, 6]])
+let col = tensor([[10], [20]])
+print "broadcast: " + (grid + col)
+
+# Slicing and stacking: copies, never views.
+print "slice: " + tslice(grid, 1, 1, 3)
+print "stacked: " + tstack(grid, grid, 0)
+
+# Seeded randomness: the same seed is the same tensor in
+# every backend, and the receipt replays exactly — trand is
+# a pure function of (shape, seed), no power is spent.
+let noise = trand([2, 3], 42)
+print "seeded: " + noise
+
+# The LU family: one factorization, three verbs.
+let a = tensor([[2, 1], [1, 2]])
+print "solve: " + tsolve(a, tensor([3, 3]))
+print "det: " + tdet(a)
+print "inverse: " + tinv(a)
+
+# The real-input FFT: half the spectrum, the whole story.
+print "rfft: " + rfft(tensor([1, 0, 0, 0, 0, 0, 0, 0]))
+
+# The .npy handoff: tsave writes NumPy's own container;
+# np.load reads it, and tload reads what np.save wrote.
+let n = tsave(grid, "parity-data.npy")
+print "saved bytes: " + n
+print "loaded back: " + tload("parity-data.npy")

@@ -1,0 +1,27 @@
+# Discovery — the directory of programs (v1.5), the lister's
+# side. A listing is testimony, not registration: a signed
+# record in the commons, owned by its signer, carried by the
+# road like any claim. Nobody grants a listing and nobody can
+# delist anyone else — the current word is derived from the
+# identity's own verified records (highest sequence wins), and
+# unlist() withdraws it the same way. Publishing needs only
+# 'grant identity': a program speaks for itself, or not at all.
+
+grant identity
+
+let mine = list_service("Juniper & Rye", ["bread", "flowers", "delivery"],
+                        "bakes before noon; flowers by the bunch; delivers Saturdays",
+                        "https://road.example/juniper")
+print "listed: " + mine.name + " — " + mine.by
+print "offering: " + mine.offers
+print "reachable at: " + mine.endpoint
+print "standing (nobody has spoken yet): " + mine.standing
+
+example "a listing is shaped like the real thing" {
+  check mine.name == "Juniper & Rye"
+  check len(mine.offers) == 3
+  check mine.standing == 0
+}
+
+let all = directory()
+print "the directory on this machine holds " + len(all) + " current listing(s)"

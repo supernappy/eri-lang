@@ -1,0 +1,5 @@
+grant money identity issue
+issue(100)
+print "bal=" + balance()
+transfer(my_key(), 30, "self move")
+print "bal2=" + balance()

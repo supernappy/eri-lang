@@ -1,0 +1,3 @@
+grant identity
+halt("stop here")
+print "unreached"

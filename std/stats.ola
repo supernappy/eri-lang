@@ -1,0 +1,181 @@
+# std/stats — descriptive statistics over lists of numbers.
+# Grown through the Forge from the spec in forge/stdlib-stats/.
+# Every function refuses an empty list by vow rather than
+# inventing a number; indexes are counted, never divided into
+# (Ola's / makes floats, and a list index must be a whole count).
+
+import "std/lists"
+
+fn mean(xs)
+  requires len(xs) > 0
+{
+  return lists.sum(xs) / len(xs)
+}
+
+fn min_of(xs)
+  requires len(xs) > 0
+{
+  let m = xs[0]
+  for x in xs {
+    if x < m {
+      m = x
+    }
+  }
+  return m
+}
+
+fn max_of(xs)
+  requires len(xs) > 0
+{
+  let m = xs[0]
+  for x in xs {
+    if x > m {
+      m = x
+    }
+  }
+  return m
+}
+
+fn range_of(xs)
+  requires len(xs) > 0
+{
+  return max_of(xs) - min_of(xs)
+}
+
+fn _at(xs, k) {
+  let i = 0
+  for x in xs {
+    if i == k {
+      return x
+    }
+    i = i + 1
+  }
+  return xs[0]
+}
+
+fn _half(n) {
+  let k = 0
+  let m = n
+  while m >= 2 {
+    m = m - 2
+    k = k + 1
+  }
+  return k
+}
+
+fn median(xs)
+  requires len(xs) > 0
+{
+  let s = lists.sort(xs)
+  let n = len(s)
+  if n % 2 == 1 {
+    return _at(s, _half(n - 1))
+  }
+  return (_at(s, _half(n) - 1) + _at(s, _half(n))) / 2
+}
+
+fn _sqrt(x)
+  requires x >= 0
+{
+  if x == 0 {
+    return 0
+  }
+  let g = x
+  if g < 1 {
+    g = 1
+  }
+  let i = 0
+  while i < 100 {
+    g = (g + x / g) / 2
+    i = i + 1
+  }
+  return g
+}
+
+fn percentile(xs, p)
+  requires len(xs) > 0 and p >= 0 and p <= 100
+{
+  let s = lists.sort(xs)
+  if p == 0 {
+    return s[0]
+  }
+  let rn = p * len(s) / 100
+  let r = rn - (rn % 1)
+  if rn % 1 > 0 {
+    r = r + 1
+  }
+  if r < 1 {
+    r = 1
+  }
+  return _at(s, r - 1)
+}
+
+fn mode(xs)
+  requires len(xs) > 0
+{
+  let best = xs[0]
+  let best_n = 0
+  for x in xs {
+    let n = 0
+    for y in xs {
+      if y == x {
+        n = n + 1
+      }
+    }
+    if n > best_n {
+      best = x
+      best_n = n
+    } else {
+      if n == best_n and x < best {
+        best = x
+      }
+    }
+  }
+  return best
+}
+
+fn variance(xs)
+  requires len(xs) > 0
+{
+  let m = mean(xs)
+  let t = 0
+  for x in xs {
+    t = t + (x - m) * (x - m)
+  }
+  return t / len(xs)
+}
+
+fn stddev(xs)
+  requires len(xs) > 0
+{
+  return _sqrt(variance(xs))
+}
+
+example "stats on known data" {
+  check mean([2, 4, 6]) == 4
+  check min_of([5, 1, 4]) == 1
+  check max_of([5, 1, 4]) == 5
+  check range_of([5, 1, 4]) == 4
+  check median([3, 1, 2]) == 2
+  check median([4, 1, 3, 2]) == 2.5
+  check median([7]) == 7
+  check variance([2, 4, 6]) == 8 / 3
+}
+
+example "stats grown" {
+  check percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 50) == 5
+  check percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 25) == 3
+  check percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 100) == 10
+  check percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0) == 1
+  check percentile([3, 1, 2], 50) == 2
+  check percentile([5], 90) == 5
+  check mode([1, 2, 2, 3]) == 2
+  check mode([3, 1, 1, 3, 2]) == 1
+  check mode([7]) == 7
+  check mode([5, 5, 4, 4, 4]) == 4
+  check stddev([5, 5, 5]) == 0
+  check stddev([0, 4]) > 1.999
+  check stddev([0, 4]) < 2.001
+  check stddev([2, 4, 6]) > 1.63
+  check stddev([2, 4, 6]) < 1.64
+}

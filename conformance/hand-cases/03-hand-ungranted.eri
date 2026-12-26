@@ -1,0 +1,5 @@
+budget hand 10
+hand root "root"
+hand allow "echo"
+let r = hand_run(["echo", "never runs"])
+print r.stdout

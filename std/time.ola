@@ -1,0 +1,347 @@
+# std/time — the Clock stone's vocabulary grown up: epoch seconds
+# in, human answers out. All UTC (a stated choice — the records Ola
+# keeps are epoch seconds, and epoch seconds have no timezone).
+# parts() breaks a timestamp into {year, month, day, hour, minute,
+# second, weekday} with weekday 0 = Sunday; the civil-date maths is
+# the standard days-from-epoch algorithm, proven below against
+# known dates including a leap day. Proven for ts >= 0 (after
+# 1970-01-01), which the vow on parts() says out loud.
+
+import "std/text"
+
+fn _fdiv(a, b) {
+  return (a - (a % b)) / b
+}
+
+fn parts(ts)
+  requires ts >= 0
+{
+  let days = _fdiv(ts, 86400)
+  let secs = ts % 86400
+  let hour = _fdiv(secs, 3600)
+  let minute = _fdiv(secs % 3600, 60)
+  let second = secs % 60
+  let weekday = (days + 4) % 7
+  let z = days + 719468
+  let era = _fdiv(z, 146097)
+  let doe = z - era * 146097
+  let yoe = _fdiv(doe - _fdiv(doe, 1460) + _fdiv(doe, 36524) - _fdiv(doe, 146096), 365)
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + _fdiv(yoe, 4) - _fdiv(yoe, 100))
+  let mp = _fdiv(5 * doy + 2, 153)
+  let day = doy - _fdiv(153 * mp + 2, 5) + 1
+  let month = mp + 3
+  if mp >= 10 {
+    month = mp - 9
+  }
+  let year = y
+  if month <= 2 {
+    year = y + 1
+  }
+  return {year: year, month: month, day: day, hour: hour,
+          minute: minute, second: second, weekday: weekday}
+}
+
+fn _pad(n, w) {
+  return text.pad_left("" + n, w, "0")
+}
+
+fn format(ts) {
+  let p = parts(ts)
+  let out = _pad(p.year, 4) + "-" + _pad(p.month, 2) + "-" + _pad(p.day, 2)
+  out = out + " " + _pad(p.hour, 2) + ":" + _pad(p.minute, 2)
+  return out + ":" + _pad(p.second, 2)
+}
+
+fn add(ts, secs) {
+  return ts + secs
+}
+
+fn diff(a, b) {
+  return a - b
+}
+
+fn add_minutes(ts, n) {
+  return ts + n * 60
+}
+
+fn add_hours(ts, n) {
+  return ts + n * 3600
+}
+
+fn add_days(ts, n) {
+  return ts + n * 86400
+}
+
+fn start_of_day(ts)
+  requires ts >= 0
+{
+  return ts - (ts % 86400)
+}
+
+fn is_weekend(ts) {
+  let wd = parts(ts).weekday
+  return wd == 0 or wd == 6
+}
+
+fn _pick(xs, k) {
+  let i = 0
+  for x in xs {
+    if i == k {
+      return x
+    }
+    i = i + 1
+  }
+  return xs[0]
+}
+
+fn day_name(ts) {
+  let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+  return _pick(names, parts(ts).weekday)
+}
+
+fn month_name(ts) {
+  let names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  return _pick(names, parts(ts).month - 1)
+}
+
+fn _fail(msg)
+  requires false
+{
+  return msg
+}
+
+fn _digit(ch) {
+  let ds = "0123456789"
+  let i = 0
+  while i < 10 {
+    if ds[i] == ch {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn _digits_value(txt) {
+  if len(txt) == 0 {
+    return -1
+  }
+  let v = 0
+  let i = 0
+  while i < len(txt) {
+    let d = _digit(txt[i])
+    if d < 0 {
+      return -1
+    }
+    v = v * 10 + d
+    i = i + 1
+  }
+  return v
+}
+
+fn parse_duration(s) {
+  let t = text.trim(s)
+  if len(t) == 0 {
+    return 0
+  }
+  let total = 0
+  for tok in split(t, " ") {
+    if len(tok) < 2 {
+      return _fail("bad duration token in parse_duration")
+    }
+    let unit = tok[len(tok) - 1]
+    let v = _digits_value(text.slice(tok, 0, len(tok) - 1))
+    if v < 0 {
+      return _fail("bad duration number in parse_duration")
+    }
+    if unit == "h" {
+      total = total + v * 3600
+    } else {
+      if unit == "m" {
+        total = total + v * 60
+      } else {
+        if unit == "s" {
+          total = total + v
+        } else {
+          return _fail("bad duration unit in parse_duration")
+        }
+      }
+    }
+  }
+  return total
+}
+
+# ---------- parsing and calendar arithmetic (v2.2 breadth) ----------
+# parse(s) is the inverse of format(): exactly "YYYY-MM-DD
+# HH:MM:SS", UTC, validated field by field — a malformed text
+# or an impossible date (month 13, February 30) stops the
+# program with the problem named, via _fail. _days_from_civil
+# is the exact inverse of the civil-from-days maths in parts()
+# (the same standard algorithm, run backwards).
+# add_months / add_years move on the CALENDAR, not by a fixed
+# second count: the day CLAMPS to the target month's length
+# (Jan 31 + 1 month is Feb 28, or Feb 29 in a leap year), the
+# time of day is kept, and n may be negative.
+
+fn _is_leap(y) {
+  return (y % 4 == 0 and y % 100 != 0) or y % 400 == 0
+}
+
+fn _days_in_month(y, m) {
+  let dm = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  if m == 2 and _is_leap(y) {
+    return 29
+  }
+  # picked by loop comparison, the module's standing device —
+  # a month out of parts() is a float-typed number, not an
+  # int-typed index
+  let i = 0
+  for d in dm {
+    i = i + 1
+    if i == m {
+      return d
+    }
+  }
+  return 31
+}
+
+fn _days_from_civil(y, m, d) {
+  let ya = y
+  if m <= 2 {
+    ya = y - 1
+  }
+  let era = _fdiv(ya, 400)
+  let yoe = ya - era * 400
+  let mp = m - 3
+  if m <= 2 {
+    mp = m + 9
+  }
+  let doy = _fdiv(153 * mp + 2, 5) + d - 1
+  let doe = yoe * 365 + _fdiv(yoe, 4) - _fdiv(yoe, 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+fn _field(s, a, b) {
+  return _digits_value(text.slice(s, a, b))
+}
+
+fn parse(s) {
+  if len(s) != 19 or s[4] != "-" or s[7] != "-" or s[10] != " " or s[13] != ":" or s[16] != ":" {
+    return _fail("bad timestamp in parse: expected 'YYYY-MM-DD HH:MM:SS'")
+  }
+  let year = _field(s, 0, 4)
+  let month = _field(s, 5, 7)
+  let day = _field(s, 8, 10)
+  let hour = _field(s, 11, 13)
+  let minute = _field(s, 14, 16)
+  let second = _field(s, 17, 19)
+  if year < 1970 or month < 1 or month > 12 or day < 1 or hour < 0 or hour > 23 or minute < 0 or minute > 59 or second < 0 or second > 59 {
+    return _fail("bad timestamp field in parse")
+  }
+  if day > _days_in_month(year, month) {
+    return _fail("bad day of month in parse")
+  }
+  return _days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second
+}
+
+fn _shift_months(ts, n) {
+  let p = parts(ts)
+  let total = p.year * 12 + (p.month - 1) + n
+  let y = _fdiv(total, 12)
+  let m = total - y * 12 + 1
+  let d = p.day
+  let dim = _days_in_month(y, m)
+  if d > dim {
+    d = dim
+  }
+  let secs = p.hour * 3600 + p.minute * 60 + p.second
+  return _days_from_civil(y, m, d) * 86400 + secs
+}
+
+fn add_months(ts, n)
+  requires ts >= 0
+{
+  return _shift_months(ts, n)
+}
+
+fn add_years(ts, n)
+  requires ts >= 0
+{
+  return _shift_months(ts, n * 12)
+}
+
+fn human(secs)
+  requires secs >= 0
+{
+  let h = _fdiv(secs, 3600)
+  let m = _fdiv(secs % 3600, 60)
+  let s = secs % 60
+  let out = ""
+  if h > 0 {
+    out = out + h + "h "
+  }
+  if m > 0 or h > 0 {
+    out = out + m + "m "
+  }
+  return text.trim(out + s + "s")
+}
+
+example "known dates" {
+  check format(0) == "1970-01-01 00:00:00"
+  check parts(0).weekday == 4
+  check format(1766188800) == "2025-12-20 00:00:00"
+  check parts(1766188800).weekday == 6
+  check format(951782400) == "2000-02-29 00:00:00"
+  check format(1797744000) == "2026-12-20 05:20:00"
+  check parts(1797744000).weekday == 0
+  check add(1000, 250) == 1250
+  check diff(1250, 1000) == 250
+  check human(0) == "0s"
+  check human(65) == "1m 5s"
+  check human(7384) == "2h 3m 4s"
+}
+
+example "time grown" {
+  check add_minutes(0, 90) == 5400
+  check add_minutes(3600, -30) == 1800
+  check add_hours(0, 2) == 7200
+  check add_hours(7200, -1) == 3600
+  check add_days(0, 1) == 86400
+  check add_days(86400, -1) == 0
+  check start_of_day(0) == 0
+  check start_of_day(90000) == 86400
+  check start_of_day(1766192400) == 1766188800
+  check is_weekend(1766188800) == true
+  check is_weekend(1797744000) == true
+  check is_weekend(0) == false
+  check day_name(0) == "Thursday"
+  check day_name(1766188800) == "Saturday"
+  check day_name(1797744000) == "Sunday"
+  check month_name(0) == "January"
+  check month_name(1766188800) == "December"
+  check month_name(951782400) == "February"
+  check parse_duration("2h 3m 4s") == 7384
+  check parse_duration("1h 0m 0s") == 3600
+  check parse_duration("0s") == 0
+  check parse_duration("") == 0
+  check parse_duration("45m") == 2700
+  check parse_duration("90s") == 90
+  check parse_duration(human(7384)) == 7384
+  check parse_duration(human(3600)) == 3600
+}
+
+example "time parsed and shifted" {
+  check parse("1970-01-01 00:00:00") == 0
+  check parse("2025-12-20 00:00:00") == 1766188800
+  check parse("2000-02-29 00:00:00") == 951782400
+  check format(parse("2000-02-29 12:30:15")) == "2000-02-29 12:30:15"
+  check format(parse("2026-12-20 05:20:00")) == "2026-12-20 05:20:00"
+  check format(add_months(1766188800, 1)) == "2026-01-20 00:00:00"
+  check format(add_months(1738281600, 1)) == "2025-02-28 00:00:00"
+  check format(add_months(1766188800, -13)) == "2024-11-20 00:00:00"
+  check format(add_months(1766192400, 2)) == "2026-02-20 01:00:00"
+  check format(add_years(951782400, 1)) == "2001-02-28 00:00:00"
+  check format(add_years(951782400, 4)) == "2004-02-29 00:00:00"
+  check format(add_years(1766188800, -1)) == "2024-12-20 00:00:00"
+}

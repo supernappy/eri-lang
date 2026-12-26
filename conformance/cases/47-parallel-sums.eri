@@ -1,0 +1,29 @@
+grant money
+budget money 90
+fn part(lo, hi) {
+  let s = 0
+  let i = lo
+  while i <= hi {
+    s = s + i
+    i = i + 1
+  }
+  return s
+}
+let results = parallel {
+  branch {
+    pay(20, "a")
+    print "first done"
+    return part(1, 4)
+  }
+  branch {
+    pay(25, "b")
+    print "second done"
+    return part(5, 7)
+  }
+  branch {
+    print "third done"
+    return part(8, 9)
+  }
+}
+print results
+print results[0] + results[1] + results[2]

@@ -1,0 +1,32 @@
+# Tip splitter — Spec: split a shop bill + tip among people, in exact
+# cents, nobody's share over $60, then pay the shop.
+
+grant money
+
+fn tip_amount(bill, pct)
+  requires bill >= 0 and pct >= 0
+  ensures result >= 0
+{
+  return bill * pct / 100
+}
+
+fn split(total, people)
+  requires people > 0 and total <= 6000 * people
+  ensures result >= 0
+{
+  return (total - total % people) / people
+}
+
+example "shares are exact cents" {
+  check split(1200, 3) == 400
+  check split(1250, 3) == 416
+}
+
+let bill = 8450
+let tip = tip_amount(bill, 20)
+let total = bill + tip
+let each = split(total, 4)
+print "bill " + bill + " + tip " + tip + " = " + total
+print "each of 4 pays " + each + " cents"
+pay(total / 100, "Juniper & Rye")
+print "shop paid"

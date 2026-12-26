@@ -1,0 +1,27 @@
+# The counterparty's side — run AS the bakery (its own identity).
+# It reads the standing deals, finds the offer addressed to it,
+# accepts (binding the escrow), and delivers. Only this key can
+# do either; the offerer cannot accept their own offer, and no
+# stranger can deliver in the bakery's name. After this, only the
+# offerer's deal_release can move the escrowed 200.
+
+grant money identity
+
+let me = fingerprint(my_key())
+let settled = false
+
+for d in read_deals() {
+  print "standing deal " + d.id + " — " + d.amount + " from " + d.from + ", state " + d.state
+  if d.to == me and d.state == "offered" {
+    let a = deal_accept(d.id)
+    print "accepted — deal is now " + a.state + " (escrow bound)"
+    let done = deal_deliver(d.id, "stall website live, menu and hours up")
+    print "delivered — deal is now " + done.state
+    settled = true
+  }
+}
+
+if settled == false {
+  print "no standing offer addressed to " + me
+}
+print "the till holds, provably: " + balance()

@@ -1,0 +1,5 @@
+grant money
+let x = lazy pay(50, "bakery")
+print "not yet"
+print x
+print x

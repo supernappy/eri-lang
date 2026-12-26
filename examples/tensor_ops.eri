@@ -1,0 +1,52 @@
+# Operations (v1.14) — convolution and the FFT, the second
+# stone of the math path, standing on the tensor (v1.13).
+# Convolution is TRUE convolution (the kernel is flipped, as
+# np.convolve flips it) in full mode: every overlap is kept.
+# The FFT is radix-2: the length must be a power of two, and
+# nothing is padded silently — a length of 1000 faults by
+# name rather than quietly becoming 1024. Complex values are
+# interleaved doubles in an ordinary [n, 2] tensor: column 0
+# the real part, column 1 the imaginary.
+
+# Smoothing a signal with a [0.25, 0.5, 0.25] kernel, and an
+# edge kernel over a tiny image.
+let sig = tensor([0, 0, 4, 4, 4, 0, 0])
+print "smoothed: " + conv1d(sig, tensor([0.25, 0.5, 0.25]))
+print "edges: " + conv2d(tensor([[1, 2], [3, 4]]),
+                         tensor([[1, 0], [0, -1]]))
+
+# A tone: a sine at bin 2 of 16 samples, riding on a DC of
+# 0.5. The spectrum must say exactly that: bin 0 holds the
+# sum (16 x 0.5), bin 2 holds -8i, its mirror bin 14 +8i.
+let tone = tensor([0.5, 1.2071067811865476, 1.5,
+                   1.2071067811865476, 0.5, -0.20710678118654752,
+                   -0.5, -0.20710678118654752, 0.5,
+                   1.2071067811865476, 1.5, 1.2071067811865476,
+                   0.5, -0.20710678118654752, -0.5,
+                   -0.20710678118654752])
+let spec = fft(tone)
+print "dc bin (real): " + tat(spec, [0, 0])
+print "bin 2 (imag): " + tat(spec, [2, 1])
+print "bin 14 (imag): " + tat(spec, [14, 1])
+print "bin 5 (real): " + tat(spec, [5, 0])
+
+# And back again: the inverse returns the tone.
+let back = ifft(spec)
+print "round trip sample 2: " + tat(back, [2, 0])
+print "round trip sample 6: " + tat(back, [6, 0])
+
+example "operations keep their word" {
+  check conv1d(tensor([1, 2, 3]), tensor([1, 1])) ==
+        tensor([1, 3, 5, 3])
+  check conv2d(tensor([[1, 2], [3, 4]]),
+               tensor([[1, 0], [0, -1]])) ==
+        tensor([[1, 2, 0], [3, 3, -2], [0, -3, -4]])
+  check fft(tensor([1, 0, 0, 0])) ==
+        tensor([[1, 0], [1, 0], [1, 0], [1, 0]])
+  check tat(fft(tensor([0, 1, 0, -1])), [1, 1]) < -1.999999999
+  check tat(fft(tensor([0, 1, 0, -1])), [1, 1]) > -2.000000001
+  check tat(ifft(fft(tensor([1, 2, 3, 4]))), [2, 0]) > 2.999999999
+  check tat(ifft(fft(tensor([1, 2, 3, 4]))), [2, 0]) < 3.000000001
+  check tshape(fft(tensor_range(8))) == [8, 2]
+  check tshape(conv1d(tensor_range(5), tensor([1, 1, 1]))) == [7]
+}

@@ -1,0 +1,11 @@
+grant serve
+fn h(req) { return "hi" }
+let r = parallel {
+  branch {
+    return serve(8799, h, 0)
+  }
+  branch {
+    return 2
+  }
+}
+print r

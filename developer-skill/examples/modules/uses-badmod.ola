@@ -1,0 +1,2 @@
+import "badmod"
+print badmod.triple(2)

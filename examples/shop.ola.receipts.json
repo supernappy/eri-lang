@@ -1,0 +1,45 @@
+[
+ {
+  "i": 0,
+  "kind": "run",
+  "detail": "program started",
+  "prev": "GENESIS",
+  "hash": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4"
+ },
+ {
+  "i": 1,
+  "kind": "power",
+  "detail": "fetch https://example.com (577 chars)",
+  "prev": "3e6e7d568d24606e384ca8b662370ce3cb885b1caae14ab57c26a0ad029906e4",
+  "hash": "d26e4a501a8217fa4ebd8004b3d316745961cb18158b24f159d8045797614bd1",
+  "data": "<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:,><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Example Domain</title><style>html{color-scheme:light dark;background:light-dark(#eee,#222)}body{font:16px/1.6 system-ui,sans-serif;max-width:26em;margin:auto;padding:25vh 2em 2em;text-align:center}</style></head><body><p>This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.</p><script src=/s.js></script></body></html>\n"
+ },
+ {
+  "i": 2,
+  "kind": "vow",
+  "detail": "total_for requires held",
+  "prev": "d26e4a501a8217fa4ebd8004b3d316745961cb18158b24f159d8045797614bd1",
+  "hash": "68c6209d68f2d90566d00ad6e11a6ebeb7b8ce9d69378b1a2cd3f07631568d60"
+ },
+ {
+  "i": 3,
+  "kind": "vow",
+  "detail": "total_for ensures held",
+  "prev": "68c6209d68f2d90566d00ad6e11a6ebeb7b8ce9d69378b1a2cd3f07631568d60",
+  "hash": "71d9cb92517420fe38cddec7aef41e7f7587dff2b4117abf3c70447284d371f4"
+ },
+ {
+  "i": 4,
+  "kind": "power",
+  "detail": "pay 83 to Juniper & Rye",
+  "prev": "71d9cb92517420fe38cddec7aef41e7f7587dff2b4117abf3c70447284d371f4",
+  "hash": "43ccab49abb45a83a064a65678e8e94fdb82982cb67505c8303dfcf611c02ad7"
+ },
+ {
+  "i": 5,
+  "kind": "run",
+  "detail": "program finished clean",
+  "prev": "43ccab49abb45a83a064a65678e8e94fdb82982cb67505c8303dfcf611c02ad7",
+  "hash": "4e5d92b933a53ea3a3543422b9fafce9952fab3f0693eb8b7ecd5224ff0cdf75"
+ }
+]

@@ -1,0 +1,39 @@
+# The Clock — a deal with a deadline (v1.7). The fifth argument
+# to deal_offer is a deadline in epoch seconds; now() is a free
+# read that names the current one. The deadline sits INSIDE the
+# signed offer, so it cannot be stretched afterwards: rewrite it
+# and the offer evaporates like any rewritten record.
+#
+# If the deadline passes with no delivery in time, the deal is
+# EXPIRED — derived, like every other state — and the escrow is
+# the buyer's again with no refund act and no seller cooperation:
+# derivation alone frees it. A late accept does not bind and a
+# late delivery settles nothing. A deal delivered in time is
+# never un-settled by the clock later.
+#
+# An offer with NO deadline keeps the old behaviour exactly:
+# bound until settled. The clock is opt-in, per offer.
+#
+#   OLA_IDENTITY=<main>/identity.json OLA_LEDGER=<ledger> \
+#   OLA_COMMONS=<commons> python3 ola3.py examples/deal-clock.ola
+# The bakery side is examples/deal-bakery.ola, unchanged — it
+# accepts and delivers standing offers, this one included, as
+# long as it moves before the deadline.
+
+grant money identity
+
+let bakery = "d7a18092ed217464f1213a5cd98f4ffd17e6dfb27209d1a237141bbed2b747e1"
+
+example "a deadline offer escrows" {
+  let probe = deal_offer(bakery, 10, "example terms — never signed", "", now() + 600)
+  check probe.state == "offered"
+  check probe.deadline > now()
+}
+
+print "my provable balance before: " + balance()
+
+let deal = deal_offer(bakery, 200, "Saturday stall website, delivered by noon", "", now() + 3600)
+print "deal " + deal.id + " is " + deal.state
+print "deadline (epoch seconds): " + deal.deadline
+print "my spendable balance now (200 escrowed): " + balance()
+print "if the bakery vanishes, the 200 is mine again the moment the deadline passes — nobody has to lift a finger"

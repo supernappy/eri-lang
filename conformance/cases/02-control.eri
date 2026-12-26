@@ -1,0 +1,7 @@
+let s = 0
+let i = 0
+while i < 5 { s = s + i
+i = i + 1 }
+print s
+for x in [1, 2, 3] { print x * 10 }
+if s == 10 { print "ten" } else { print "other" }

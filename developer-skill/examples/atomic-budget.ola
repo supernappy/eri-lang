@@ -1,0 +1,12 @@
+grant money files
+budget money 200
+
+atomic {
+  pay(131, "Juniper & Rye")
+  print "paid 131 - inside the block"
+  write_file("note.txt", "order placed: 131")
+  print "note written - inside the block"
+  pay(150, "Juniper & Rye")
+  print "never prints"
+}
+print "never prints either"

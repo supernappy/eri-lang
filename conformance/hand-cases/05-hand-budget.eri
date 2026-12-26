@@ -1,0 +1,6 @@
+grant hand
+budget hand 1
+hand root "root"
+hand allow "echo"
+print hand_run(["echo", "one"]).stdout
+print hand_run(["echo", "two"]).stdout

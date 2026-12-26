@@ -1,0 +1,14 @@
+# Recursion + loops: Fibonacci, computed in Ola.
+
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+let i = 0
+while i <= 10 {
+  print "fib(" + i + ") = " + fib(i)
+  i = i + 1
+}
+
+print "and fib(15) = " + fib(15)

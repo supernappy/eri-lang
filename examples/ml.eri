@@ -1,0 +1,50 @@
+# The ML layer (v1.17, stone #27) — inference math: matvec,
+# the activations relu / sigmoid / tanh, and softmax with
+# its axis rule. A whole forward pass fits in a few lines
+# because the verbs are whole-tensor: no element loops, and
+# every shape in the network is judged before the run.
+
+# One input through a 4 -> 5 -> 3 network. The bias vectors
+# reach the pre-activations through the ordinary + operator
+# and stone #25's broadcasting rule — there is no bias verb,
+# and none is needed.
+let x = tensor([1.0, 0.5, -1.0, 2.0])
+let w1 = tensor([
+  [0.5, -0.25, 1.0, 0.0],
+  [1.0, 0.5, -0.5, 0.25],
+  [-0.75, 0.0, 0.5, 1.0],
+  [0.0, 1.5, -1.0, -0.5],
+  [2.0, -1.0, 0.25, 0.75]])
+let b1 = tensor([0.5, -0.5, 0.25, 0.0, -1.0])
+let hidden = relu(matvec(w1, x) + b1)
+print "hidden: " + hidden
+let w2 = tensor([
+  [1.0, -0.5, 0.25, 0.0, 0.5],
+  [0.0, 1.0, -1.0, 0.5, -0.25],
+  [-0.5, 0.25, 0.75, 1.0, 0.0]])
+let b2 = tensor([0.5, 0.0, -0.5])
+let probs = softmax(matvec(w2, hidden) + b2)
+print "probs: " + probs
+print "sum: " + tsum(probs)
+
+# The other two activations, extremes included: sigmoid and
+# tanh saturate exactly and never overflow, however large
+# the input — the branch forms over the portable exp kernel
+# see to that.
+print "sigmoid: " + sigmoid(tensor([-1000.0, 0.0, 1000.0]))
+print "tanh: " + tanh(tensor([-1000.0, -0.1, 0.1, 1000.0]))
+
+# Softmax's axis rule: the default is the last axis; an axis
+# can be named (negatives count from the end), and the
+# receipt records the resolved axis either way.
+let batch = tensor([[1.0, 2.0, 3.0], [1.0, 1.0, 1.0]])
+print "rows: " + softmax(batch)
+print "cols: " + softmax(batch, 0)
+
+# Stability is the contract: these logits would overflow a
+# naive softmax — exp(1001) is inf, and inf / inf is NaN.
+# The slice max is subtracted first, so the answer is the
+# exact distribution, identical to the same one written
+# small (the two seal the same digest — check the receipts).
+print "big logits: " + softmax(tensor([1000.0, 1001.0, 999.0]))
+print "same, small: " + softmax(tensor([0.0, 1.0, -1.0]))

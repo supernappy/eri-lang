@@ -1,0 +1,26 @@
+# Shapes — data that cannot exist in an invalid form.
+
+shape Order {
+  item: text
+  price: cents
+  qty: count where qty > 0
+}
+
+shape Customer {
+  name: text
+  order: Order
+}
+
+let o = Order { item: "Morning Bouquet", price: 3500, qty: 1 }
+print "valid order born: " + o.item + " — " + o.price + " cents x" + o.qty
+
+let c = Customer { name: "Mrs. Alvarez", order: { item: "Sourdough & Jam Box", price: 2400, qty: 2 } }
+print "nested shapes hold: " + c.name + " ordered " + c.order.item + " x" + c.order.qty
+
+o.qty = 3
+print "a VALID change is welcome: qty is now " + o.qty
+
+example "shapes keep their promises" {
+  check o.price == 3500
+  check c.order.price == 2400
+}
