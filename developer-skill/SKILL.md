@@ -375,12 +375,14 @@ in the source *are* the tests, and the check gate judges them.
   Apache-2.0 distribution does not carry them, and its CLI says so
   where they are named. Do not write code that depends on them
   from the open package.
-- **The published package lags this skill.** The published
-  `eri-lang` is 2.8.2 (language 2.8.0); everything in the version
-  notice at the top — bindings, strict ingestion, code-point
-  parity, `--checked` — is the unreleased 2.9 line. If the human
-  you are helping has only the published package, say which
-  behaviors will differ instead of letting them discover it.
+- **Check the installed version against this skill.** The 2.9
+  line was released as `eri-lang` 2.9.0 on Dec 26, 2026 (PyPI
+  and GitHub; npm follows once its registry hold lifts);
+  everything in the version notice at the top — bindings,
+  strict ingestion, code-point parity, `--checked` — is in
+  that release. If the human you are helping has only an older
+  published package (2.8.2 or earlier), say which behaviors
+  will differ instead of letting them discover it.
 
 ## Files in this skill
 
