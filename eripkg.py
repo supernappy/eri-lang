@@ -26,12 +26,28 @@ module through eri3's one module loader. (The native backend refuses
 imports by name — its standing position, unchanged by this tool.)
 
 `add` writes/updates <into>/eri.lock.json recording, per package:
-name, version, sha256, the registry location used, and the registry's
-own identity (absolute path + SHA-256 of the registry file). Re-running
-`add` is idempotent: the archive is re-fetched and re-verified against
-BOTH the registry entry and the lockfile; a lockfile whose recorded
-hash disagrees with the registry/archive is refused by name, and an
-already-installed, hash-verified package is left untouched.
+name, version, sha256, the registry location used, the registry's
+own identity (absolute path + SHA-256 of the registry file), and —
+since 2.9.2 — a per-file inventory of the extracted contents
+(relative path -> SHA-256, plus the inventory's own digest).
+Re-running `add` is idempotent: the archive is re-fetched and
+re-verified against BOTH the registry entry and the lockfile, AND
+the installed tree is re-verified against the recorded inventory.
+A changed, missing, or extra file is refused BY NAME: the archive
+hash verifies the archive, never the working tree, and "already
+installed" is said only when the tree matches its inventory. (The
+2.9.1 deep trial showed the hole this closes: an edited installed
+file survived re-add unnoticed and a fresh checked run executed
+it under the pin.) A lockfile entry recorded before inventories
+existed is upgraded on its first re-add — the tree is checked
+against the re-fetched archive's own per-file inventory, and the
+inventory is recorded. The deliberate paths stay deliberate:
+remove the installed tree and re-add to restore the pinned bytes;
+pack a new version and move the pin to update. Checked runs
+(`eri run --checked`) enforce the same inventory before the
+check gate — see verify_lockfile_trees below. Interpreter cache
+artifacts (__pycache__, *.pyc) are not package contents and are
+excluded from inventories.
 
 `pack` is the publishing half used to build a local registry in the
 proofs: it archives a directory deterministically (sorted members,
@@ -119,6 +135,102 @@ def _safe_members(tf, name):
     return members
 
 
+def _inventory_of_archive(data):
+    """The per-file inventory of an archive's contents, computed
+    from the archive bytes themselves: relative path -> SHA-256
+    of the member's bytes (a link member records its target).
+    This is the inventory an install is expected to reproduce
+    on disk, byte for byte."""
+    tf = tarfile.open(fileobj=io.BytesIO(data), mode="r:gz")
+    inv = {}
+    for m in tf.getmembers():
+        if m.isfile():
+            inv[m.name] = _sha256(tf.extractfile(m).read())
+        elif m.issym() or m.islnk():
+            inv[m.name] = "link:" + m.linkname
+    return inv
+
+
+def _inventory_of_tree(target):
+    """The per-file inventory of an installed tree on disk, in
+    the same terms as _inventory_of_archive. Interpreter cache
+    artifacts (__pycache__ directories, *.pyc/*.pyo files) are
+    not package contents and are excluded."""
+    inv = {}
+    for root, dirs, files in os.walk(target):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for fn in sorted(files):
+            if fn.endswith((".pyc", ".pyo")):
+                continue
+            full = os.path.join(root, fn)
+            rel = os.path.relpath(full, target)
+            if os.path.islink(full):
+                inv[rel] = "link:" + os.readlink(full)
+            else:
+                with open(full, "rb") as f:
+                    inv[rel] = _sha256(f.read())
+    return inv
+
+
+def _inventory_digest(inv):
+    return _sha256(json.dumps(inv, sort_keys=True,
+                              separators=(",", ":")).encode())
+
+
+def _diff_inventory(expected, actual):
+    """[(relpath, kind)] — kind is 'changed since install',
+    'missing from the installed tree', or 'not in the recorded
+    inventory'. Empty means the tree is the pinned tree."""
+    problems = []
+    for rel in sorted(expected):
+        if rel not in actual:
+            problems.append((rel, "missing from the installed "
+                                  "tree"))
+        elif actual[rel] != expected[rel]:
+            problems.append((rel, "changed since install"))
+    for rel in sorted(actual):
+        if rel not in expected:
+            problems.append((rel, "not in the recorded "
+                                  "inventory"))
+    return problems
+
+
+def _describe_problems(problems, limit=5):
+    shown = "; ".join(f"'{rel}' {kind}"
+                      for rel, kind in problems[:limit])
+    if len(problems) > limit:
+        shown += f"; and {len(problems) - limit} more"
+    return shown
+
+
+def verify_lockfile_trees(into):
+    """Verify every locked package's installed tree under `into`
+    against the inventory recorded in its lockfile entry.
+    Returns {package: [(relpath, kind), ...]} — empty when every
+    locked tree matches. An entry recorded before inventories
+    existed reports its lockfile entry itself as the problem:
+    enforcement cannot vouch for a tree it has no inventory of,
+    and the remedy (re-add) is the caller's to state."""
+    lock = _read_lock(into)
+    out = {}
+    for name in sorted(lock.get("packages", {})):
+        entry = lock["packages"][name]
+        inv = entry.get("files")
+        if inv is None:
+            out[name] = [("eri.lock.json entry",
+                          "no install inventory recorded "
+                          "(pre-2.9.2 lockfile)")]
+            continue
+        target = os.path.join(into, name)
+        if not os.path.isdir(target):
+            out[name] = [("installed tree", "missing")]
+            continue
+        problems = _diff_inventory(inv, _inventory_of_tree(target))
+        if problems:
+            out[name] = problems
+    return out
+
+
 def cmd_add(argv):
     if not argv or "@" not in argv[0]:
         return _fail("usage: eri pkg add <name>@<version> "
@@ -168,14 +280,77 @@ def cmd_add(argv):
                 "to move a pinned package silently — edit the "
                 "lockfile deliberately if the pin is meant to change.")
     target = os.path.join(into, name)
-    if prev is not None and os.path.isdir(target):
-        print(f"eri pkg: {name}@{version} already installed in {into} "
-              f"(sha256 {want} re-verified against registry and "
-              "lockfile; nothing changed)")
+    if os.path.isdir(target):
+        # An installed tree is already here. "Already installed"
+        # is a claim about the TREE, and since 2.9.2 it is made
+        # only after the tree is verified against an inventory:
+        # the one recorded at install, or — for a lockfile entry
+        # that predates inventories, or a tree no lockfile entry
+        # covers — the re-fetched archive's own.
+        recorded = prev.get("files") if prev is not None else None
+        if recorded is not None:
+            expected, basis = recorded, "the install inventory"
+        else:
+            try:
+                expected = _inventory_of_archive(data)
+            except Exception as e:
+                return _fail(f"package '{name}@{version}': archive "
+                             f"is not a readable .tar.gz: {e}")
+            basis = "the archive's per-file inventory"
+        problems = _diff_inventory(expected,
+                                   _inventory_of_tree(target))
+        if problems:
+            return _fail(
+                f"package '{name}@{version}': the installed tree "
+                f"in {target} does not match {basis} — "
+                f"{_describe_problems(problems)}. The archive pin "
+                "verifies the archive, not the working tree, so "
+                "this is refused rather than called 'already "
+                "installed'. If the change is deliberate, remove "
+                f"{target} and re-run add to restore the pinned "
+                "tree; if the package itself changed, pack a new "
+                "version and move the pin deliberately.")
+        entry = {
+            "name": name,
+            "version": version,
+            "sha256": want,
+            "location": location,
+            "registry": {
+                "path": os.path.abspath(registry),
+                "sha256": _sha256(reg_raw),
+            },
+            "files": expected,
+            "inventory_sha256": _inventory_digest(expected),
+        }
+        if prev is None:
+            lock["packages"][name] = entry
+            _write_lock(into, lock)
+            print(f"eri pkg: {name}@{version} already present in "
+                  f"{into} and verified against {basis} "
+                  f"({len(expected)} file(s)); pin and inventory "
+                  f"recorded in {os.path.join(into, LOCK_NAME)}; "
+                  "nothing changed")
+            return 0
+        if recorded is None:
+            lock["packages"][name] = entry
+            _write_lock(into, lock)
+            print(f"eri pkg: {name}@{version} already installed "
+                  f"in {into} (installed tree verified against "
+                  f"{basis} — {len(expected)} file(s); inventory "
+                  f"now recorded in "
+                  f"{os.path.join(into, LOCK_NAME)}; nothing "
+                  "changed)")
+            return 0
+        print(f"eri pkg: {name}@{version} already installed in "
+              f"{into} (sha256 {want} re-verified against registry "
+              "and lockfile; installed tree re-verified against "
+              f"the install inventory — {len(expected)} file(s); "
+              "nothing changed)")
         return 0
     try:
         tf = tarfile.open(fileobj=io.BytesIO(data), mode="r:gz")
         members = _safe_members(tf, name)
+        arc_inv = _inventory_of_archive(data)
     except ValueError as e:
         return _fail(str(e))
     except Exception as e:
@@ -183,6 +358,13 @@ def cmd_add(argv):
                      f"readable .tar.gz: {e}")
     os.makedirs(target, exist_ok=True)
     tf.extractall(target, members=members)
+    problems = _diff_inventory(arc_inv, _inventory_of_tree(target))
+    if problems:
+        return _fail(
+            f"package '{name}@{version}': the extracted tree in "
+            f"{target} does not match the archive it came from — "
+            f"{_describe_problems(problems)}. The tree was left in "
+            "place for inspection; no pin was recorded.")
     lock["packages"][name] = {
         "name": name,
         "version": version,
@@ -192,11 +374,14 @@ def cmd_add(argv):
             "path": os.path.abspath(registry),
             "sha256": _sha256(reg_raw),
         },
+        "files": arc_inv,
+        "inventory_sha256": _inventory_digest(arc_inv),
     }
     _write_lock(into, lock)
     print(f"eri pkg: installed {name}@{version} into {target} "
-          f"(sha256 {want} verified before unpacking; pin recorded "
-          f"in {os.path.join(into, LOCK_NAME)})")
+          f"(sha256 {want} verified before unpacking; per-file "
+          f"inventory of {len(arc_inv)} file(s) recorded in "
+          f"{os.path.join(into, LOCK_NAME)})")
     return 0
 
 

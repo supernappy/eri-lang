@@ -1265,7 +1265,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.0"
+ERI_VERSION = "2.9.2"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -1526,7 +1526,43 @@ def _bindings_obj(src, base_dir, engine, runtime):
                       "source_sha256": hashlib.sha256(
                           src.encode()).hexdigest(),
                       "deps": deps}
+    lock = _lock_binding(base_dir)
+    if lock is not None:
+        b["lock"] = lock
     return b
+
+
+def _lock_binding(base_dir):
+    """The lockfile identity a pinned run stands under (2.9.2,
+    deep-trial finding 1): when an eri.lock.json stands beside
+    the program, the genesis bindings name it — the lockfile's
+    own digest, and per package the pin (name, version, archive
+    sha256) plus the install inventory's digest — beside the
+    actual dependency digests bound above. So a receipt that
+    claims a pinned run identifies the pin it ran under, not
+    only the files it happened to load. A run with no lockfile
+    binds nothing here; the field is additive, and judged from
+    the record alone, like every binding."""
+    p = os.path.join(base_dir, "eri.lock.json")
+    try:
+        with open(p, "rb") as f:
+            raw = f.read()
+        lock = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    pkgs = []
+    for name in sorted(lock.get("packages", {})):
+        e = lock["packages"][name]
+        item = {"name": e.get("name", name),
+                "version": e.get("version"),
+                "sha256": e.get("sha256")}
+        if e.get("inventory_sha256"):
+            item["inventory_sha256"] = e["inventory_sha256"]
+        pkgs.append(item)
+    if not pkgs:
+        return None
+    return {"lockfile_sha256": hashlib.sha256(raw).hexdigest(),
+            "packages": pkgs}
 
 
 def _bindings_template(src, base_dir, engine, live=True):
@@ -14569,6 +14605,34 @@ def main():
         # examples. The contract is stated where a reader meets
         # it (README / SPEC §2); --checked is the path that
         # binds the gate to the run.
+        # 2.9.2 (deep-trial finding 1): a checked run is the
+        # lock-enforcing mode. When a lockfile stands beside the
+        # program, every locked package's installed tree is
+        # verified against the per-file inventory recorded at
+        # install BEFORE the gate runs — a changed tree refuses
+        # here, by name, instead of executing under a pin the
+        # working tree no longer matches. Plain 'run' does not
+        # enforce the lock; replay binding is unchanged and
+        # still catches a changed dependency after the fact.
+        _lockdir = os.path.dirname(os.path.abspath(path))
+        if os.path.exists(os.path.join(_lockdir, "eri.lock.json")):
+            import eripkg
+            _lock_problems = eripkg.verify_lockfile_trees(
+                _lockdir)
+            if _lock_problems:
+                print("✗ CHECKED RUN REFUSED — a locked "
+                      "package's installed tree does not match "
+                      "the inventory recorded at install; the "
+                      "program did not run")
+                for _pkg in sorted(_lock_problems):
+                    for _rel, _kind in _lock_problems[_pkg]:
+                        print(f"  ✗ lockfile: package '{_pkg}': "
+                              f"'{_rel}' {_kind}")
+                print("  restore the pinned tree (remove the "
+                      "changed tree and re-run 'eri pkg add'), "
+                      "establish the inventory by re-adding, or "
+                      "re-pin deliberately")
+                return 1
         import subprocess
         _eri4 = os.path.join(os.path.dirname(
             os.path.abspath(__file__)), "eri4.py")
@@ -14579,11 +14643,37 @@ def main():
             _verdict = json.loads(_proc.stdout)
         except ValueError:
             _verdict = None
-        if not _verdict or not _verdict.get("ok"):
+        if _verdict is None:
+            # 2.9.2 (deep-trial finding 2): an unreadable
+            # verdict is a NAMED fault, never a bare refusal.
+            # The historical cause was gate-output
+            # contamination — program prints on the checker's
+            # verdict channel — fixed at the checker in 2.9.2;
+            # whatever the cause, it is named here, with the
+            # first offending line as evidence.
+            _first = next(
+                (ln for ln in _proc.stdout.splitlines()
+                 if ln.strip()), "")
+            print("✗ CHECKED RUN REFUSED — the check gate's "
+                  "verdict could not be read; the program did "
+                  "not run")
+            if _proc.stdout.strip():
+                print("  ✗ gate-output contamination: 'eri "
+                      "check --json' put non-JSON output on "
+                      "its verdict channel (stdout); the first "
+                      f"line was {_first!r}")
+            else:
+                print("  ✗ gate failure: the checker produced "
+                      "no verdict at all (exit "
+                      f"{_proc.returncode})")
+            if _proc.stderr.strip():
+                print(f"  {_proc.stderr.strip()}")
+            return 1
+        if not _verdict.get("ok"):
             print("✗ CHECKED RUN REFUSED — the check gate did "
                   "not pass on this source; the program did "
                   "not run")
-            if _verdict and _verdict.get("faults"):
+            if _verdict.get("faults"):
                 for _f in _verdict["faults"]:
                     print(f"  ✗ {_f.get('kind', 'fault')}: "
                           f"{_f.get('message', '')}")

@@ -4378,6 +4378,7 @@ def _syntax_position(message, index):
 # ---------------------------------------------------------------- driver
 def cmd_check(path, as_json=False, host_manifest_path=None,
               positions=True):
+    import contextlib
     import json as _json
     import erigen
     try:
@@ -4491,8 +4492,23 @@ def cmd_check(path, as_json=False, host_manifest_path=None,
     env = eri3.Env()
     deferred_lets, deferred_examples = [], []
     try:
-        deferred_lets, deferred_examples = \
-            exec_check_definitions(program, env)
+        if as_json:
+            # 2.9.2 (deep-trial finding 2): the JSON verdict is
+            # the ONLY thing this command may put on stdout.
+            # Check executes definitions and examples, and a
+            # program that prints while being checked used to
+            # land its output on stdout ahead of the verdict
+            # object, so a machine reader (the --checked gate)
+            # could not parse the verdict at all. Program output
+            # during a JSON check is routed to stderr — the
+            # diagnostic channel — and stdout carries exactly
+            # one JSON object.
+            with contextlib.redirect_stdout(sys.stderr):
+                deferred_lets, deferred_examples = \
+                    exec_check_definitions(program, env)
+        else:
+            deferred_lets, deferred_examples = \
+                exec_check_definitions(program, env)
     except Exception as e:
         # a host exception inside an example is an example
         # fault in Ola's words, never a traceback (v1.24)

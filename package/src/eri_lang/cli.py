@@ -18,8 +18,8 @@ import sys
 
 HERE = os.path.join(os.path.dirname(os.path.realpath(__file__)),
                     "toolchain")
-VERSION = ("eri 2.9 (the language formerly named Ola; renamed "
-           "2026-12-21 — testimony format unchanged; 2.6 adds the authority leg at entry 0, judged schema-agnostically by every earlier verifier; 2.7 adds identity revocation (SPEC §23), CONTESTED succession forks (§22.8) and scoped derivation (§24); 2.8 adds succession theft-hardening (SPEC §22.9): pre-committed challenge windows, contest franchise, and recovery keys on succession grants — ledger semantics, judged by every earlier verifier; 2.9 adds replay bindings — genesis-bound dependencies, salted argument commitments and sealed output entries, with replay refusing by name — strict JSON/CSV ingestion, code-point text semantics on every backend, the eri run --checked gate, and boundary declarations (VBD) in the standard verifier set)")
+VERSION = ("eri 2.9.2 (the language formerly named Ola; renamed "
+           "2026-12-21 — testimony format unchanged; 2.6 adds the authority leg at entry 0, judged schema-agnostically by every earlier verifier; 2.7 adds identity revocation (SPEC §23), CONTESTED succession forks (§22.8) and scoped derivation (§24); 2.8 adds succession theft-hardening (SPEC §22.9): pre-committed challenge windows, contest franchise, and recovery keys on succession grants — ledger semantics, judged by every earlier verifier; 2.9 adds replay bindings — genesis-bound dependencies, salted argument commitments and sealed output entries, with replay refusing by name — strict JSON/CSV ingestion, code-point text semantics on every backend, the eri run --checked gate, and boundary declarations (VBD) in the standard verifier set; 2.9.2 adds installed-tree enforcement for pinned packages — a per-file inventory recorded at install, refused by name on re-add and in checked runs when the tree changes — a clean check-gate verdict channel (program output can no longer contaminate 'check --json'; gate failures name their fault), the VBD companions in the wheel, and an engine that reports its own release version in its genesis)")
 
 ROUTES = {
     "run": ("eri3.py", []),
@@ -52,8 +52,12 @@ HELP = """eri — one command for the Eri language.
   eri serve [port]                    run the keyless road server
   eri graph <cmd> ...                 sealed graphs (erigraph.py)
   eri pkg add <name>@<version> --registry <file> --into <dir>
-                                      fetch a pinned package (hash
-                                      verified before unpacking)
+                                      fetch a pinned package (archive
+                                      hash verified before unpacking;
+                                      the extracted tree's per-file
+                                      inventory is recorded in the
+                                      lockfile and re-verified on
+                                      re-add)
   eri pkg pack <dir> --name <n> --version <v> --registry <file>
   eri version
 

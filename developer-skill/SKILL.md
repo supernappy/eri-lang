@@ -7,9 +7,10 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 
 > **VERSION NOTICE — READ FIRST.** This skill describes **Eri 2.9
 > after the REPAIR-001 repairs** — the 2.9 line released as
-> `eri-lang` 2.9.0 on Dec 26, 2026 (PyPI and GitHub; this package,
-> 2.9.1, is a packaging patch on that release and carries the same
-> language). It is **ahead of the published `eri-lang` 2.8.2
+> `eri-lang` 2.9.0 on Dec 26, 2026 (PyPI and GitHub; 2.9.1 was a
+> packaging patch on that release; this package, 2.9.2, fixes the
+> three gaps an independent deep trial found in 2.9.1, and the
+> engine seals as 2.9.2). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

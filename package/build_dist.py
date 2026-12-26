@@ -23,7 +23,13 @@ npm artifact — so a PyPI-only install can run the independent
 receipt check from the wheel alone. The verifier's plain chain
 path is self-contained (Python standard library only); its
 optional declaration-judge mode imports `vbd_eri` lazily and
-only on that path, and `vbd_eri` remains repository-side.
+only on that path. From 2.9.2 the VBD companions ship too —
+`standard/vbd_eri.py`, `standard/vbd_judge.py`, and
+`standard/vbd_profile.json` land beside the verifier — because
+2.9.1's wheel left declaration emit/judge silently unable to
+run from an installed wheel (the 2.9.1 deep trial's third
+finding: chain VALID, exit 0, declaration_error "No module
+named 'vbd_eri'", no declaration file).
 
     python3 package/build_dist.py
 
@@ -99,11 +105,15 @@ def stage():
     # The standalone Eri-free receipt verifier joins the wheel
     # in 2.9.1, at toolchain/standard/verify_receipts.py — the
     # documented home named in package/README.md (2.9.1 entry).
+    # In 2.9.2 its VBD companions (vbd_eri.py, vbd_judge.py,
+    # vbd_profile.json) join it, so declaration emit and judge
+    # run from the installed wheel alone.
     std_dir = os.path.join(tc, "standard")
     os.makedirs(std_dir, exist_ok=True)
-    shutil.copy2(os.path.join(ROOT, "standard",
-                              "verify_receipts.py"),
-                 os.path.join(std_dir, "verify_receipts.py"))
+    for f in ("verify_receipts.py", "vbd_eri.py", "vbd_judge.py",
+              "vbd_profile.json"):
+        shutil.copy2(os.path.join(ROOT, "standard", f),
+                     os.path.join(std_dir, f))
     print(f"staged {len(TOOL_FILES)} tools + std shelf + "
           f"{len(DOC_FILES)} docs -> {STAGE}")
 

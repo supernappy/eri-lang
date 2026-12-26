@@ -1,5 +1,35 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.2 — 2026-12-26.** Fixes the three gaps an
+independent deep trial found in 2.9.1, each reproduced
+before it was fixed. (1) Pinned packages: installing a
+package records a per-file inventory of the extracted
+tree in the lockfile; re-adding verifies the installed
+tree against it and refuses a changed, missing, or extra
+file by name (the archive hash alone never verified the
+working tree), `eri run --checked` enforces the same
+inventory before the check gate, and a checked run's
+genesis binds the lockfile/package identity beside the
+dependency digests. (2) The check gate: program output
+produced while checking is routed to stderr under
+`check --json`, so stdout carries exactly one JSON
+verdict object, and an unreadable verdict refuses a
+checked run with a named fault (gate-output
+contamination) instead of no name. (3) The wheel's
+`toolchain/standard/` ships the VBD companions —
+`vbd_eri.py`, `vbd_judge.py`, `vbd_profile.json` —
+beside `verify_receipts.py`, so declaration emit and
+judge run from a PyPI install alone. The engine now
+reports its own release version: the distribution is
+2.9.2 and the engine seals as 2.9.2. 2.9.0 and 2.9.1
+deliberately sealed byte-identical testimony; a 2.9.2
+genesis names 2.9.2 and therefore differs, so
+cross-version chain-head equality no longer holds —
+every chain still verifies on its own record, exactly
+as before.
+
+---
+
 **Eri 2.9.1 — 2026-12-26.** A packaging patch on 2.9.0. The
 developer guide's release wording is corrected (it called
 the released 2.9 line "unreleased"), and the standalone
