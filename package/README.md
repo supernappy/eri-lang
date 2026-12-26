@@ -17,18 +17,23 @@ README documents, carried verbatim from the source tree.
 > (ANNOUNCEMENT.md in the public repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer — see the
 > `LICENSE` file in this package and `LICENSE-MAP.md`. **This
-> release, 2.9.0, is Eri 2.9** — a language release, not a
-> packaging change: replay bindings (genesis-bound
-> dependencies, salted argument commitments, sealed output
-> entries, replay refusing by name), strict JSON/CSV
-> ingestion, code-point text semantics on every backend,
-> the `eri run --checked` gate, boundary declarations
-> (VBD), and a standalone verifier that refuses degenerate
-> signatures by name. It ships with the Eri developer
-> skill included (`toolchain/developer-skill/`). On the
-> recorded 13-task bench the native backend is fastest on
-> 12 of 13 tasks, the thirteenth a dead heat. The language
-> version is Eri 2.9; the distribution version is 2.9.0.
+> release, 2.9.1, is a packaging patch on Eri 2.9** — the
+> language is unchanged from 2.9.0 (replay bindings,
+> strict JSON/CSV ingestion, code-point text semantics on
+> every backend, the `eri run --checked` gate, boundary
+> declarations (VBD)). 2.9.1 corrects the developer
+> guide's release wording and adds the standalone Eri-free
+> receipt verifier to the wheel at
+> `toolchain/standard/verify_receipts.py` — the same
+> verifier the repository and the npm artifact carry at
+> `standard/verify_receipts.py` — so the independent
+> receipt check now runs from a PyPI install alone. It
+> ships with the Eri developer skill included
+> (`toolchain/developer-skill/`). On the recorded 13-task
+> bench the native backend is fastest on 12 of 13 tasks,
+> the thirteenth a dead heat. The language version is
+> Eri 2.9; the distribution version is 2.9.1 (the engine
+> seals as 2.9.0).
 
 Eri was named **Ola** until 2026-12-21. Testimony is never
 rewritten: chains, receipts, and identities sealed before the

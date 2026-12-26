@@ -10,12 +10,12 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.0 distribution is Eri 2.9 — a
-> language release: replay bindings, strict JSON/CSV
-> ingestion, code-point text semantics on every backend,
-> the `eri run --checked` gate, and boundary declarations
-> (VBD); it ships with the Eri developer skill included.
-> The language and distribution versions are both 2.9.
+> `LICENSE-MAP.md`). The 2.9.1 distribution is a
+> packaging patch on Eri 2.9 (released as 2.9.0 on
+> Dec 26, 2026): it corrects the developer guide's
+> release wording and adds the standalone receipt
+> verifier to the PyPI wheel. The language itself is
+> unchanged and remains Eri 2.9.
 
 Eri was named **Ola** until 2026-12-21. One rule from the
 rename matters everywhere: **testimony is never rewritten.**

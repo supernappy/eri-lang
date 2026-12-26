@@ -1,5 +1,16 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.1 — 2026-12-26.** A packaging patch on 2.9.0. The
+developer guide's release wording is corrected (it called
+the released 2.9 line "unreleased"), and the standalone
+Eri-free receipt verifier (`standard/verify_receipts.py`)
+now ships inside the PyPI wheel at
+`toolchain/standard/verify_receipts.py`, so the independent
+receipt check runs from a PyPI install alone. The language
+is unchanged; the engine seals as 2.9.0.
+
+---
+
 **Eri 2.9.0 — 2026-12-26.**
 
 ---

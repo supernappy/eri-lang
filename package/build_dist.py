@@ -15,6 +15,16 @@ distribution must not carry it. The files remain in the project
 root; only the distribution excludes them. (Pre-claim fix,
 2026-12-25, closing Finding 2 of RELEASE-REHEARSAL-REPORT.md.)
 
+From 2.9.1 the standalone Eri-free receipt verifier is staged
+too: `standard/verify_receipts.py` from the project root lands
+at `toolchain/standard/verify_receipts.py` in the distribution
+— the same relative path it carries in the repository and the
+npm artifact — so a PyPI-only install can run the independent
+receipt check from the wheel alone. The verifier's plain chain
+path is self-contained (Python standard library only); its
+optional declaration-judge mode imports `vbd_eri` lazily and
+only on that path, and `vbd_eri` remains repository-side.
+
     python3 package/build_dist.py
 
 Nothing is uploaded anywhere. Publish HOLD stands.
@@ -86,6 +96,14 @@ def stage():
     shutil.copytree(os.path.join(ROOT, "developer-skill"),
                     os.path.join(tc, "developer-skill"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    # The standalone Eri-free receipt verifier joins the wheel
+    # in 2.9.1, at toolchain/standard/verify_receipts.py — the
+    # documented home named in package/README.md (2.9.1 entry).
+    std_dir = os.path.join(tc, "standard")
+    os.makedirs(std_dir, exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, "standard",
+                              "verify_receipts.py"),
+                 os.path.join(std_dir, "verify_receipts.py"))
     print(f"staged {len(TOOL_FILES)} tools + std shelf + "
           f"{len(DOC_FILES)} docs -> {STAGE}")
 

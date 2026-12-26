@@ -5,12 +5,13 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 
 # Eri — developer skill
 
-> **VERSION NOTICE — READ FIRST.** This skill describes the **settled
-> local Eri tree after the REPAIR-001 repairs**. That tree is **ahead
-> of the published `eri-lang` 2.8.2 package**: it is the future 2.9
-> line, not yet released, not deployed, and not on PyPI or npm. Where
-> the settled tree differs from 2.8.2, this skill teaches the settled
-> tree and names the difference. The differences are: **(1) replay
+> **VERSION NOTICE — READ FIRST.** This skill describes **Eri 2.9
+> after the REPAIR-001 repairs** — the 2.9 line released as
+> `eri-lang` 2.9.0 on Dec 26, 2026 (PyPI and GitHub; this package,
+> 2.9.1, is a packaging patch on that release and carries the same
+> language). It is **ahead of the published `eri-lang` 2.8.2
+> package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
+> 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its
 > dependency digests, the invocation arguments, and the printed
 > output, and replay refuses by name on a mismatch (2.8.2 seals no
