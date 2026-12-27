@@ -35,8 +35,38 @@ Usage:
   verify_receipts.py CHAIN.json [--sig SIDECAR.json]
                      [--require-signer]
                      [--emit-declaration DECL.json]
+                     [--tree DIR]
   verify_receipts.py CHAIN.json --declaration DECL.json
                      [--sig SIDECAR.json] [--require-signer]
+
+Inventory component (REPAIR-INVENTORY-001) — additive; with
+no lock component in the chain's genesis, nothing below
+applies and the verdict is exactly as it was:
+
+  --tree DIR
+      DIR is the judged run's base directory (the directory
+      holding eri.lock.json and the installed package
+      trees). For each package the genesis lock component
+      names, the inventory digest is recomputed from the
+      tree as it stands at judgment time — the coverage of
+      the repair charter section 2.3, implemented here
+      independently: every file except genuine interpreter
+      cache artifacts (*.pyc/*.pyo directly inside a
+      __pycache__ directory); directory links resolved,
+      an internal link inventoried by its target's content
+      under the link's path, an escaping link graded as
+      divergence with INVENTORY_LINK_ESCAPES named. The
+      verdict JSON gains an "inventory" component:
+      INVENTORY_AGREES or INVENTORY_DIVERGES per package,
+      both digests named. The component grade never
+      changes the chain verdict.
+
+  (no --tree)
+      The inventory component is reported as
+      INVENTORY_NOT_RECOMPUTED: the digest the receipt
+      carries was sealed under the rule in force at seal
+      time, and this judgment did not recompute it —
+      never as passed, never as failed.
 
 The sidecar defaults to CHAIN.json with ".json" replaced by
 ".sig.json" when that file exists. Exit 0 = VALID (and, when a
@@ -64,7 +94,7 @@ with neither flag the behaviour above is unchanged:
       exits 1. --sig / --require-signer pass through to the
       judge unchanged.
 """
-import hashlib, json, sys
+import hashlib, json, os, sys
 
 # ---------------- Ed25519 verification, from RFC 8032 ----------------
 _q = 2**255 - 19
@@ -274,7 +304,115 @@ def bindings_judgment(authority, chain):
     return summary, None
 
 
-def judge(chain_path, sig_path=None, require_signer=False):
+# ---------------- inventory component (REPAIR-INVENTORY-001) ----------------
+def _tree_inventory(root):
+    """The inventory of an installed package tree, computed
+    from the draft alone in the repair charter's coverage
+    terms (section 2.3): relative path -> SHA-256, a file
+    link recording its target, a directory link inventoried
+    by its target's content under the link's path. Raises
+    ValueError naming INVENTORY_LINK_ESCAPES when a
+    directory link's target lies outside the tree (or
+    loops). Only *.pyc/*.pyo files directly inside a
+    __pycache__ directory are excluded, as genuine
+    interpreter cache artifacts."""
+    inv = {}
+    root_real = os.path.realpath(root)
+
+    def walk(dirpath, relbase, ancestors):
+        for name in sorted(os.listdir(dirpath)):
+            full = os.path.join(dirpath, name)
+            rel = os.path.join(relbase, name) if relbase \
+                else name
+            if os.path.islink(full) and os.path.isdir(full):
+                tgt = os.path.realpath(full)
+                if tgt != root_real and not tgt.startswith(
+                        root_real + os.sep):
+                    raise ValueError(
+                        f"INVENTORY_LINK_ESCAPES at {rel}")
+                if tgt in ancestors:
+                    raise ValueError(
+                        f"INVENTORY_LINK_ESCAPES at {rel} "
+                        "(link loop)")
+                walk(full, rel, ancestors | {tgt})
+            elif os.path.isdir(full):
+                walk(full, rel,
+                     ancestors | {os.path.realpath(full)})
+            elif os.path.islink(full):
+                inv[rel] = "link:" + os.readlink(full)
+            else:
+                if name.endswith((".pyc", ".pyo")) and \
+                        os.path.basename(dirpath) == \
+                        "__pycache__":
+                    continue
+                with open(full, "rb") as f:
+                    inv[rel] = hashlib.sha256(f.read()) \
+                        .hexdigest()
+
+    walk(root, "", {root_real})
+    return inv
+
+
+def _inventory_digest(inv):
+    return hashlib.sha256(json.dumps(
+        inv, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def inventory_component(authority, tree):
+    """The judgment-half component for a chain whose
+    genesis carries a lock component, or None when it
+    carries none (legacy chains judge exactly as before).
+    The grade rides beside the chain verdict and never
+    changes it."""
+    if not isinstance(authority, dict):
+        return None
+    bindings = authority.get("bindings")
+    if not isinstance(bindings, dict):
+        return None
+    lock = bindings.get("lock")
+    if not isinstance(lock, dict) or not lock.get("packages"):
+        return None
+    pkgs = []
+    for item in lock["packages"]:
+        pkgs.append({"name": item.get("name"),
+                     "sealed": item.get("inventory_sha256")})
+    if tree is None:
+        return {"grade": "INVENTORY_NOT_RECOMPUTED",
+                "note": "no tree supplied; the inventory "
+                        "digest was sealed under the rule "
+                        "in force at seal time and this "
+                        "judgment did not recompute it",
+                "packages": pkgs}
+    worst = "INVENTORY_AGREES"
+    for row in pkgs:
+        target = os.path.join(tree, row["name"] or "")
+        if not os.path.isdir(target):
+            row["recomputed"] = None
+            row["grade"] = "INVENTORY_DIVERGES"
+            row["detail"] = "installed tree missing"
+            worst = "INVENTORY_DIVERGES"
+            continue
+        try:
+            recomputed = _inventory_digest(
+                _tree_inventory(target))
+        except (ValueError, OSError) as e:
+            row["recomputed"] = None
+            row["grade"] = "INVENTORY_DIVERGES"
+            row["detail"] = str(e)
+            worst = "INVENTORY_DIVERGES"
+            continue
+        row["recomputed"] = recomputed
+        row["grade"] = ("INVENTORY_AGREES"
+                        if recomputed == row["sealed"]
+                        else "INVENTORY_DIVERGES")
+        if row["grade"] == "INVENTORY_DIVERGES":
+            worst = "INVENTORY_DIVERGES"
+    return {"grade": worst, "tree": tree, "packages": pkgs}
+
+
+def judge(chain_path, sig_path=None, require_signer=False,
+          tree=None):
     verdict = {"chain": chain_path,
                "verification_policy": VERIFICATION_POLICY}
     try:
@@ -366,6 +504,9 @@ def judge(chain_path, sig_path=None, require_signer=False):
             return 1, verdict
         verdict.update(verdict="VALID", signed_by=None,
                        signature_profile=None)
+        comp = inventory_component(authority, tree)
+        if comp is not None:
+            verdict["inventory"] = comp
         return 0, verdict
     try:
         with open(sig_path) as f:
@@ -400,6 +541,9 @@ def judge(chain_path, sig_path=None, require_signer=False):
                                else f"{ns}:{fp}")
     verdict.update(verdict="VALID", signed_by=shown,
                    signature_profile=profile)
+    comp = inventory_component(authority, tree)
+    if comp is not None:
+        verdict["inventory"] = comp
     return 0, verdict
 
 
@@ -411,6 +555,7 @@ def main():
     chain_path = args[0]
     sig_path, require = None, False
     emit_declaration, declaration_path = None, None
+    tree = None
     i = 1
     while i < len(args):
         if args[i] == "--sig":
@@ -419,6 +564,9 @@ def main():
         elif args[i] == "--require-signer":
             require = True
             i += 1
+        elif args[i] == "--tree":
+            tree = args[i + 1]
+            i += 2
         elif args[i] == "--emit-declaration":
             emit_declaration = args[i + 1]
             i += 2
@@ -451,7 +599,8 @@ def main():
         print(json.dumps(result, indent=1, sort_keys=True))
         return 0 if result.get("judge_verdict") == \
             "DECLARED_MATCHES_DETECTED" else 1
-    rc, verdict = judge(chain_path, sig_path, require)
+    rc, verdict = judge(chain_path, sig_path, require,
+                        tree=tree)
     if emit_declaration is not None:
         # Additive only: the chain verdict and exit code stand
         # whatever happens here. vbd_eri is imported lazily,

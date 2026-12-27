@@ -1,5 +1,40 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.3 — 2026-12-27.** Closes the three narrower
+package-verification gaps an independent follow-up trial
+found in 2.9.2 (REPAIR-INVENTORY-001), each reproduced
+before it was fixed. (1) A checked run recomputes each
+pinned package's inventory digest from the installed
+tree before sealing and refuses by name on disagreement
+(INVENTORY_DIGEST_DISAGREES, both digests named; no
+execution receipt is sealed; file-set differences carry
+INVENTORY_FILE_ADDED / INVENTORY_FILE_REMOVED) — 2.9.2
+enforced the inventory's files map but sealed the
+lockfile's stored digest unexamined, so an edited stored
+digest was sealed as-is. (2) Inventory coverage widens:
+loadable files under cache directories are inventoried
+(only genuine interpreter artifacts — *.pyc/*.pyo
+directly inside a `__pycache__` directory — remain
+excluded), and directory links are resolved before
+inventorying — an internal link is inventoried by its
+target's content under the link's path; a link escaping
+the tree refuses as INVENTORY_LINK_ESCAPES. (3)
+Judgment-time recomputation is promoted into the judges:
+the standalone verifier's `--tree` mode and the verifier
+agent's `binding_check` route recompute the digest from
+the tree as it stands at judgment time and report the
+component grade (INVENTORY_AGREES / INVENTORY_DIVERGES);
+judged without a tree, a receipt's inventory component
+is reported INVENTORY_NOT_RECOMPUTED. A component grade
+never changes a chain verdict. Receipts sealed before
+this repair are judged, never re-sealed, and keep
+exactly the claim they were sealed under. The bindings'
+shape is unchanged — for an honest tree the sealed
+digest is byte-identical to 2.9.2's. The distribution is
+2.9.3 and the engine seals as 2.9.3.
+
+---
+
 **Eri 2.9.2 — 2026-12-26.** Fixes the three gaps an
 independent deep trial found in 2.9.1, each reproduced
 before it was fixed. (1) Pinned packages: installing a

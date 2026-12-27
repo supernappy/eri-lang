@@ -63,6 +63,28 @@ README documents, carried verbatim from the source tree.
 > differs. Cross-version chain-head equality no longer
 > holds; every chain still verifies on its own record,
 > exactly as before.
+>
+> **2.9.3** closes the three narrower gaps an independent
+> follow-up trial found in 2.9.2 (REPAIR-INVENTORY-001).
+> (1) A checked run now recomputes each pinned package's
+> inventory digest from the installed tree before sealing
+> and refuses by name on disagreement
+> (INVENTORY_DIGEST_DISAGREES; file-set differences are
+> named INVENTORY_FILE_ADDED / INVENTORY_FILE_REMOVED) —
+> 2.9.2 sealed the lockfile's stored digest unexamined.
+> (2) Inventory coverage widens to loadable files in
+> cache directories and to directory links resolved
+> inside the tree; a link escaping the tree refuses as
+> INVENTORY_LINK_ESCAPES. (3) Judgment-time inventory
+> recomputation is promoted into the standalone verifier
+> (`--tree`) and the verifier agent's `binding_check`
+> route; a receipt sealed before this repair keeps
+> exactly the claim it was sealed under — judged without
+> a tree, its inventory component is reported
+> INVENTORY_NOT_RECOMPUTED, never silently upgraded. The
+> bindings' shape is unchanged: for an honest tree the
+> sealed digest is byte-identical to 2.9.2's. The engine
+> seals as 2.9.3.
 
 Eri was named **Ola** until 2026-12-21. Testimony is never
 rewritten: chains, receipts, and identities sealed before the

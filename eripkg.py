@@ -45,9 +45,23 @@ inventory is recorded. The deliberate paths stay deliberate:
 remove the installed tree and re-add to restore the pinned bytes;
 pack a new version and move the pin to update. Checked runs
 (`eri run --checked`) enforce the same inventory before the
-check gate — see verify_lockfile_trees below. Interpreter cache
-artifacts (__pycache__, *.pyc) are not package contents and are
-excluded from inventories.
+check gate — see verify_lockfile_trees below.
+
+REPAIR-INVENTORY-001 (2.9.3) closes the digest half of that
+enforcement: the checked-run gate now also RECOMPUTES the
+inventory digest from the tree as it stands and refuses by
+name (INVENTORY_DIGEST_DISAGREES) when it differs from the
+lockfile's stored digest — 2.9.2 compared the tree against
+the lockfile's files map but copied the stored digest into
+the receipt, so an edited stored digest was sealed as-is
+(5D attempt B1). Coverage is widened in the same repair:
+loadable files under cache directories are inventoried
+(gap 1), and directory links are resolved — an internal
+link is inventoried by its target's content under the
+link's path, an escaping link refuses by name
+(INVENTORY_LINK_ESCAPES; gap 2). Only genuine interpreter
+cache artifacts (*.pyc/*.pyo directly inside a __pycache__
+directory) are excluded from inventories.
 
 `pack` is the publishing half used to build a local registry in the
 proofs: it archives a directory deterministically (sorted members,
@@ -135,40 +149,98 @@ def _safe_members(tf, name):
     return members
 
 
+class InventoryLinkEscape(Exception):
+    """A directory link inside a package tree whose target
+    lies outside the tree (REPAIR-INVENTORY-001, gap 2). The
+    inventory refuses by name — INVENTORY_LINK_ESCAPES — it
+    never follows such a link and never skips it silently.
+    Carries the link's path relative to the tree root."""
+
+    def __init__(self, rel, detail=""):
+        self.rel = rel
+        super().__init__(rel + (f" ({detail})" if detail
+                                else ""))
+
+
 def _inventory_of_archive(data):
     """The per-file inventory of an archive's contents, computed
     from the archive bytes themselves: relative path -> SHA-256
     of the member's bytes (a link member records its target).
     This is the inventory an install is expected to reproduce
-    on disk, byte for byte."""
+    on disk, byte for byte. Since REPAIR-INVENTORY-001, a link
+    member whose target is a directory inside the archive is
+    expanded in the tree walk's terms: the target's contents
+    are inventoried under the link's path."""
     tf = tarfile.open(fileobj=io.BytesIO(data), mode="r:gz")
-    inv = {}
+    files = {}
+    links = {}
     for m in tf.getmembers():
         if m.isfile():
-            inv[m.name] = _sha256(tf.extractfile(m).read())
+            files[m.name] = _sha256(tf.extractfile(m).read())
         elif m.issym() or m.islnk():
-            inv[m.name] = "link:" + m.linkname
+            links[m.name] = m.linkname
+    inv = dict(files)
+    for lname in sorted(links):
+        tgt = links[lname].rstrip("/")
+        under = [p for p in sorted(files)
+                 if p.startswith(tgt + "/")]
+        if under:
+            for p in under:
+                inv[lname + p[len(tgt):]] = files[p]
+        else:
+            inv[lname] = "link:" + links[lname]
     return inv
 
 
 def _inventory_of_tree(target):
     """The per-file inventory of an installed tree on disk, in
-    the same terms as _inventory_of_archive. Interpreter cache
-    artifacts (__pycache__ directories, *.pyc/*.pyo files) are
-    not package contents and are excluded."""
+    the same terms as _inventory_of_archive.
+
+    Coverage since REPAIR-INVENTORY-001 (charter section 2.3):
+    every file the runtime can load from the tree — including
+    files under cache or auxiliary directories — is
+    inventoried. The only exclusion left is the genuine
+    interpreter cache artifact: a *.pyc/*.pyo file directly
+    inside a __pycache__ directory. (2.9.2 excluded whole
+    __pycache__ directories and *.pyc/*.pyo anywhere; a
+    loadable module placed in an ignored directory was
+    invisible to the inventory — gap 1.) Directory links are
+    resolved before inventorying: a link whose target lies
+    inside the tree is inventoried by its target's content
+    under the link's path; a link whose target escapes the
+    tree raises InventoryLinkEscape — refused by name, never
+    followed, never skipped silently (gap 2). A file link
+    records its target, as the archive inventory does."""
     inv = {}
-    for root, dirs, files in os.walk(target):
-        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
-        for fn in sorted(files):
-            if fn.endswith((".pyc", ".pyo")):
-                continue
-            full = os.path.join(root, fn)
-            rel = os.path.relpath(full, target)
-            if os.path.islink(full):
+    root_real = os.path.realpath(target)
+
+    def walk(dirpath, relbase, ancestors):
+        for name in sorted(os.listdir(dirpath)):
+            full = os.path.join(dirpath, name)
+            rel = os.path.join(relbase, name) if relbase \
+                else name
+            if os.path.islink(full) and os.path.isdir(full):
+                tgt = os.path.realpath(full)
+                if tgt != root_real and not tgt.startswith(
+                        root_real + os.sep):
+                    raise InventoryLinkEscape(rel)
+                if tgt in ancestors:
+                    raise InventoryLinkEscape(rel, "link loop")
+                walk(full, rel, ancestors | {tgt})
+            elif os.path.isdir(full):
+                walk(full, rel,
+                     ancestors | {os.path.realpath(full)})
+            elif os.path.islink(full):
                 inv[rel] = "link:" + os.readlink(full)
             else:
+                if name.endswith((".pyc", ".pyo")) and \
+                        os.path.basename(dirpath) == \
+                        "__pycache__":
+                    continue
                 with open(full, "rb") as f:
                     inv[rel] = _sha256(f.read())
+
+    walk(target, "", {root_real})
     return inv
 
 
@@ -210,7 +282,19 @@ def verify_lockfile_trees(into):
     locked tree matches. An entry recorded before inventories
     existed reports its lockfile entry itself as the problem:
     enforcement cannot vouch for a tree it has no inventory of,
-    and the remedy (re-add) is the caller's to state."""
+    and the remedy (re-add) is the caller's to state.
+
+    Since REPAIR-INVENTORY-001 the verification also recomputes
+    the inventory DIGEST from the tree as it stands and compares
+    it against the lockfile's stored `inventory_sha256`: a
+    lockfile whose files map honestly describes the tree but
+    whose stored digest is stale or edited passes the files-map
+    diff and is refused here, by name
+    (INVENTORY_DIGEST_DISAGREES, with both digests named).
+    File-set differences carry their fault names beside the
+    per-file wording (INVENTORY_FILE_ADDED /
+    INVENTORY_FILE_REMOVED), and a directory link escaping the
+    tree is reported as INVENTORY_LINK_ESCAPES."""
     lock = _read_lock(into)
     out = {}
     for name in sorted(lock.get("packages", {})):
@@ -225,9 +309,75 @@ def verify_lockfile_trees(into):
         if not os.path.isdir(target):
             out[name] = [("installed tree", "missing")]
             continue
-        problems = _diff_inventory(inv, _inventory_of_tree(target))
+        try:
+            actual = _inventory_of_tree(target)
+        except InventoryLinkEscape as e:
+            out[name] = [(e.rel,
+                          "INVENTORY_LINK_ESCAPES — a directory "
+                          "link inside the package tree points "
+                          "outside it; refused by name, never "
+                          "followed, never skipped")]
+            continue
+        problems = []
+        for rel, kind in _diff_inventory(inv, actual):
+            if kind == "not in the recorded inventory":
+                kind += " (INVENTORY_FILE_ADDED)"
+            elif kind == "missing from the installed tree":
+                kind += " (INVENTORY_FILE_REMOVED)"
+            problems.append((rel, kind))
+        stored = entry.get("inventory_sha256")
+        recomputed = _inventory_digest(actual)
+        if stored is not None and recomputed != stored:
+            problems.append(
+                ("inventory_sha256",
+                 "INVENTORY_DIGEST_DISAGREES — the lockfile "
+                 f"stores {stored}, the tree as it stands "
+                 f"recomputes to {recomputed}; the digest a "
+                 "checked run seals is recomputed from the "
+                 "tree, never copied from the lockfile"))
         if problems:
             out[name] = problems
+    return out
+
+
+def inventory_digests(into):
+    """Per locked package: the lockfile's stored inventory
+    digest, the digest recomputed from the installed tree as
+    it stands, and the component grade of REPAIR-INVENTORY-001
+    section 5 (INVENTORY_AGREES / INVENTORY_DIVERGES /
+    INVENTORY_NOT_RECOMPUTED). The judging half's arithmetic,
+    exposed for judges and proofs; the seal half refuses
+    through verify_lockfile_trees above."""
+    lock = _read_lock(into)
+    out = {}
+    for name in sorted(lock.get("packages", {})):
+        entry = lock["packages"][name]
+        stored = entry.get("inventory_sha256")
+        target = os.path.join(into, name)
+        row = {"package": name, "sealed_or_stored": stored,
+               "tree": target}
+        if stored is None or not os.path.isdir(target):
+            row["recomputed"] = None
+            row["grade"] = "INVENTORY_NOT_RECOMPUTED"
+            row["detail"] = ("no stored digest recorded"
+                             if stored is None else
+                             "installed tree missing")
+            out[name] = row
+            continue
+        try:
+            recomputed = _inventory_digest(
+                _inventory_of_tree(target))
+        except InventoryLinkEscape as e:
+            row["recomputed"] = None
+            row["grade"] = "INVENTORY_DIVERGES"
+            row["detail"] = f"INVENTORY_LINK_ESCAPES at {e.rel}"
+            out[name] = row
+            continue
+        row["recomputed"] = recomputed
+        row["grade"] = ("INVENTORY_AGREES"
+                        if recomputed == stored else
+                        "INVENTORY_DIVERGES")
+        out[name] = row
     return out
 
 
@@ -297,8 +447,16 @@ def cmd_add(argv):
                 return _fail(f"package '{name}@{version}': archive "
                              f"is not a readable .tar.gz: {e}")
             basis = "the archive's per-file inventory"
-        problems = _diff_inventory(expected,
-                                   _inventory_of_tree(target))
+        try:
+            tree_inv = _inventory_of_tree(target)
+        except InventoryLinkEscape as e:
+            return _fail(
+                f"package '{name}@{version}': "
+                f"INVENTORY_LINK_ESCAPES — directory link "
+                f"'{e.rel}' in the installed tree at {target} "
+                "points outside the package tree; refused by "
+                "name, never followed, never skipped")
+        problems = _diff_inventory(expected, tree_inv)
         if problems:
             return _fail(
                 f"package '{name}@{version}': the installed tree "
@@ -358,7 +516,17 @@ def cmd_add(argv):
                      f"readable .tar.gz: {e}")
     os.makedirs(target, exist_ok=True)
     tf.extractall(target, members=members)
-    problems = _diff_inventory(arc_inv, _inventory_of_tree(target))
+    try:
+        tree_inv = _inventory_of_tree(target)
+    except InventoryLinkEscape as e:
+        return _fail(
+            f"package '{name}@{version}': "
+            f"INVENTORY_LINK_ESCAPES — directory link '{e.rel}' "
+            f"in the extracted tree at {target} points outside "
+            "the package tree; refused by name, never followed, "
+            "never skipped. The tree was left in place for "
+            "inspection; no pin was recorded.")
+    problems = _diff_inventory(arc_inv, tree_inv)
     if problems:
         return _fail(
             f"package '{name}@{version}': the extracted tree in "

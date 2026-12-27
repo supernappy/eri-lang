@@ -1265,7 +1265,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.2"
+ERI_VERSION = "2.9.3"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -1542,7 +1542,13 @@ def _lock_binding(base_dir):
     claims a pinned run identifies the pin it ran under, not
     only the files it happened to load. A run with no lockfile
     binds nothing here; the field is additive, and judged from
-    the record alone, like every binding."""
+    the record alone, like every binding. (Since
+    REPAIR-INVENTORY-001, a CHECKED run reaches this binding
+    only after the gate has recomputed the inventory digest
+    from the tree and found it equal to the stored value it
+    copies here — for checked runs the copied value is the
+    recomputed one; plain runs are unchanged and unenforced,
+    exactly as before.)"""
     p = os.path.join(base_dir, "eri.lock.json")
     try:
         with open(p, "rb") as f:
@@ -14614,6 +14620,17 @@ def main():
         # working tree no longer matches. Plain 'run' does not
         # enforce the lock; replay binding is unchanged and
         # still catches a changed dependency after the fact.
+        # REPAIR-INVENTORY-001 (2.9.3): the same verification
+        # now also recomputes each package's inventory DIGEST
+        # from the tree as it stands and refuses by name
+        # (INVENTORY_DIGEST_DISAGREES) when it differs from
+        # the lockfile's stored digest — the digest a checked
+        # run seals is the recomputed one (identical to the
+        # stored one whenever this gate passes), never a value
+        # copied from the lockfile unexamined. Coverage and
+        # the remaining fault names (INVENTORY_FILE_ADDED /
+        # INVENTORY_FILE_REMOVED / INVENTORY_LINK_ESCAPES)
+        # live in eripkg.verify_lockfile_trees.
         _lockdir = os.path.dirname(os.path.abspath(path))
         if os.path.exists(os.path.join(_lockdir, "eri.lock.json")):
             import eripkg
