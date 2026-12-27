@@ -1,5 +1,29 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.4 — 2026-12-27.** Teaches the replayer the
+v1 signature profile (TESTIFY 002, repair F1). The
+earlier replayer verified every sidecar against the
+bare chain head — the legacy profile — so a chain
+sealed under the v1 profile (its signature made over
+the domain-separated `receipt-chain-v1:` message, the
+form the browser toolchain seals) was refused at the
+signature gate even when honest. The replayer now
+dispatches on the signature itself: v1 first, then
+legacy, each judged on its own terms; degenerate
+signature material is refused by name before either
+profile is tried, under the same eri-strict-1 posture
+the standalone verifier takes; and every verdict
+issued after the signature stage names the profile it
+judged — `[profile: v1]`, `[profile: legacy]`,
+`[profile: segmented]`, or `[profile: none]` — as a
+suffix on the verdict line, every other byte of the
+output unchanged. Verdicts that refuse a chain before
+the signature stage name no profile: none has been
+established. The distribution is 2.9.4 and the engine
+seals as 2.9.4.
+
+---
+
 **Eri 2.9.3 — 2026-12-27.** Closes the three narrower
 package-verification gaps an independent follow-up trial
 found in 2.9.2 (REPAIR-INVENTORY-001), each reproduced

@@ -9,18 +9,22 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > after the REPAIR-001 repairs** — the 2.9 line released as
 > `eri-lang` 2.9.0 on Dec 26, 2026 (PyPI and GitHub; 2.9.1 was a
 > packaging patch on that release; 2.9.2 fixed the
-> three gaps an independent deep trial found in 2.9.1; this
-> package, 2.9.3, closes the three narrower
-> package-verification gaps the follow-up trial found in
-> 2.9.2 — a checked run recomputes a pinned package's
-> inventory digest from the installed tree before sealing
-> and refuses by name on disagreement, inventory coverage
-> extends to loadable files in cache directories and to
-> directory links resolved inside the tree, and
-> judgment-time recomputation rides in the standalone
-> verifier (`--tree`) and the verifier agent's
-> `binding_check` — and the
-> engine seals as 2.9.3). It is **ahead of the published `eri-lang` 2.8.2
+> three gaps an independent deep trial found in 2.9.1;
+> 2.9.3 closed the three narrower package-verification
+> gaps the follow-up trial found in 2.9.2 — a checked
+> run recomputes a pinned package's inventory digest
+> from the installed tree before sealing and refuses by
+> name on disagreement, inventory coverage extends to
+> loadable files in cache directories and to directory
+> links resolved inside the tree, and judgment-time
+> recomputation rides in the standalone verifier
+> (`--tree`) and the verifier agent's `binding_check` —
+> and this package, 2.9.4, teaches the replayer the v1
+> signature profile: a sidecar is verified under the
+> profile its signature was made under, degenerate
+> signature material is refused by name under the
+> eri-strict-1 posture, and every replay verdict names
+> the profile it judged; the engine seals as 2.9.4). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

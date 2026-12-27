@@ -10,21 +10,19 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.3 distribution
-> (2026-12-27) closes the three narrower gaps an
-> independent follow-up trial found in 2.9.2: a checked
-> run now recomputes a pinned package's inventory digest
-> from the installed tree before sealing and refuses by
-> name on disagreement; inventory coverage extends to
-> loadable files in cache directories and to directory
-> links resolved inside the tree; and judgment-time
-> inventory recomputation is promoted into the standalone
-> verifier (`--tree`) and the verifier agent's
-> `binding_check` route. Receipts sealed before this
-> repair keep exactly the claim they were sealed under.
-> The engine seals as 2.9.3; for an honest tree the
-> sealed inventory digest is byte-identical to 2.9.2's,
-> and every chain still verifies on its own record.
+> `LICENSE-MAP.md`). The 2.9.4 distribution
+> (2026-12-27) teaches the replayer the v1 signature
+> profile (TESTIFY 002): a sidecar is now verified under
+> the profile its signature was made under — the v1
+> domain-separated message or the legacy bare head —
+> where the earlier replayer judged every sidecar under
+> the legacy profile only and refused honest v1 chains
+> at the signature gate. Degenerate signature material
+> is refused by name under the eri-strict-1 posture, and
+> every replay verdict issued after the signature stage
+> names the profile it judged. The engine seals as
+> 2.9.4, and every chain still verifies and replays on
+> its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the
 rename matters everywhere: **testimony is never rewritten.**

@@ -1265,7 +1265,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.3"
+ERI_VERSION = "2.9.4"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -14231,6 +14231,22 @@ def cmd_replay(path, receipts_path):
     """Re-execute a program from its receipts alone. Powers answer
     from the recorded testimony — nothing touches the world twice —
     and the replay only proves if the new chain is byte-identical."""
+    # TESTIFY 002 (F1): the signature stage below judges a
+    # sidecar under the profile its signature was made under —
+    # v1 (the 'receipt-chain-v1:' domain) or legacy (the bare
+    # head) — and every verdict issued from that stage on
+    # names the profile it judged under, as a suffix on the
+    # verdict line; the rest of the line is Eri's standing
+    # text, byte for byte. Verdicts that refuse a chain
+    # before the signature stage name no profile: none has
+    # been established.
+    _profile = {"name": None}
+
+    def _emit(line):
+        if _profile["name"] is not None:
+            line = f"{line} [profile: {_profile['name']}]"
+        print(line)
+
     try:
         with open(receipts_path) as f:
             original = json.load(f)
@@ -14282,10 +14298,11 @@ def cmd_replay(path, receipts_path):
             ".receipts.json", ".receipts.sig.json")
         if original.get("signature") \
                 or os.path.exists(sig_path0):
+            _profile["name"] = "segmented"
             _pk, seg_sig_ok, _how = _family_author(
                 receipts_path, original)
             if not seg_sig_ok:
-                print("⟲ REPLAY REFUSED — the testimony's "
+                _emit("⟲ REPLAY REFUSED — the testimony's "
                       "signature does not hold; its authorship "
                       "is forged or the record was swapped")
                 return 1
@@ -14313,6 +14330,10 @@ def cmd_replay(path, receipts_path):
         prev = h
     sig_path = receipts_path.replace(".receipts.json",
                                      ".receipts.sig.json")
+    if seg_sig_ok:
+        # the segmented form's signature was judged above,
+        # over its manifest digest — its own form, named
+        _profile["name"] = "segmented"
     if os.path.exists(sig_path) and not seg_sig_ok:
         try:
             with open(sig_path) as f:
@@ -14322,15 +14343,42 @@ def cmd_replay(path, receipts_path):
         try:
             pk = bytes.fromhex(side["pubkey"])
             sig = bytes.fromhex(side["signature"])
-            signed_ok = side.get("head") == prev and \
-                eriid.checkvalid(sig, prev.encode(), pk)
         except (ValueError, KeyError, TypeError):
-            signed_ok = False
-        if not signed_ok:
+            pk = sig = None
+        if pk is None or side.get("head") != prev:
             print("⟲ REPLAY REFUSED — the testimony's signature "
                   "does not hold; its authorship is forged or the "
                   "record was swapped")
             return 1
+        # Degenerate material is refused BY NAME before either
+        # profile is tried (the eri-strict-1 posture, as in
+        # the standalone verifier): the plain equation accepts
+        # such sidecars for messages nobody signed.
+        degen = eriid.degenerate_signature(sig, pk)
+        if degen is not None:
+            print("⟲ REPLAY REFUSED — the testimony's signature "
+                  f"is degenerate ({degen}); degenerate "
+                  "signature material is refused by name under "
+                  "the eri-strict-1 posture")
+            return 1
+        # Profile dispatch: a sidecar is verified under the
+        # profile its signature was made under — v1's domain
+        # first, then the legacy bare head, exactly as the
+        # standalone verifier tries them. Each profile is
+        # judged on its own terms; a signature that holds
+        # under neither is refused with the standing words.
+        if eriid.checkvalid(
+                sig, ("receipt-chain-v1:" + prev).encode(), pk):
+            _profile["name"] = "v1"
+        elif eriid.checkvalid(sig, prev.encode(), pk):
+            _profile["name"] = "legacy"
+        else:
+            _emit("⟲ REPLAY REFUSED — the testimony's signature "
+                  "does not hold; its authorship is forged or the "
+                  "record was swapped")
+            return 1
+    elif not os.path.exists(sig_path):
+        _profile["name"] = "none"
     try:
         with open(path) as f:
             src = f.read()
@@ -14351,7 +14399,7 @@ def cmd_replay(path, receipts_path):
         if re.search(r"digest2:xxh64:[0-9a-f]{16}(?![0-9a-f])", d):
             _dv2 = True
     if _dv1 and _dv2:
-        print("⟲ REPLAY REFUSED — the chain mixes tensor digest "
+        _emit("⟲ REPLAY REFUSED — the chain mixes tensor digest "
               "versions (v1 'sha256:' and v2 'digest2:xxh64:' in "
               "one record); no single run wrote it")
         return 1
@@ -14375,7 +14423,7 @@ def cmd_replay(path, receipts_path):
         else None
     _bound_parts = []
     if _bindings is None:
-        print("⟲ scope: LEGACY — this chain predates replay "
+        _emit("⟲ scope: LEGACY — this chain predates replay "
               "binding; its proof covers the recorded events "
               "only, not the source, its dependencies, the "
               "invocation arguments, or the printed output")
@@ -14384,7 +14432,7 @@ def cmd_replay(path, receipts_path):
         _rec_src = _gen.get("source_sha256")
         if _rec_src is not None:
             if hashlib.sha256(src.encode()).hexdigest() != _rec_src:
-                print("⟲ REPLAY REFUSED — SOURCE CHANGED: the "
+                _emit("⟲ REPLAY REFUSED — SOURCE CHANGED: the "
                       "program file no longer matches the source "
                       "digest sealed in the genesis (recorded "
                       f"{_rec_src[:16]}…); a bound replay re-runs "
@@ -14405,7 +14453,7 @@ def cmd_replay(path, receipts_path):
                                        set(_cur_map))
                      if _rec_map.get(s) != _cur_map.get(s)),
                     "a dependency")
-                print("⟲ REPLAY REFUSED — DEPENDENCY CHANGED: "
+                _emit("⟲ REPLAY REFUSED — DEPENDENCY CHANGED: "
                       f"'{_diff}' no longer matches the digest "
                       "sealed in the genesis; a bound replay "
                       "re-runs the recorded program with the "
@@ -14416,7 +14464,7 @@ def cmd_replay(path, receipts_path):
         if isinstance(_rec_args, dict):
             if not _args_commitment_holds(
                     _rec_args, RUNTIME.get("program_args") or []):
-                print("⟲ REPLAY REFUSED — ARGUMENTS CHANGED: "
+                _emit("⟲ REPLAY REFUSED — ARGUMENTS CHANGED: "
                       "the arguments supplied to this replay do "
                       "not match the commitment sealed in the "
                       "genesis (the record commits to the "
@@ -14460,13 +14508,13 @@ def cmd_replay(path, receipts_path):
         failure = ex
     if failure is not None and str(failure).startswith(
             ("REPLAY DIVERGED", "REPLAY IMPOSSIBLE")):
-        print(f"⟲ {failure}")
+        _emit(f"⟲ {failure}")
         return 1
     new = RUNTIME["receipts"]
     rp = RUNTIME["replay"]
 
     def diverged(msg):
-        print(f"⟲ REPLAY DIVERGED — {msg}")
+        _emit(f"⟲ REPLAY DIVERGED — {msg}")
         return 1
 
     if rp["pos"] < len(rp["queue"]):
@@ -14479,7 +14527,7 @@ def cmd_replay(path, receipts_path):
         if (a["kind"], a["detail"], a["hash"]) != \
            (b["kind"], b["detail"], b["hash"]):
             if a["kind"] == "output" or b["kind"] == "output":
-                print("⟲ REPLAY REFUSED — OUTPUT DIFFERS: the "
+                _emit("⟲ REPLAY REFUSED — OUTPUT DIFFERS: the "
                       "replay's printed output does not match "
                       "the output commitment sealed by the "
                       f"recorded run (recorded '{a['detail']}' — "
@@ -14494,14 +14542,14 @@ def cmd_replay(path, receipts_path):
             f"the original run has {len(original)} entries, the "
             f"replay produced {len(new)}")
     if failure is not None:
-        print(f"⟲ REPLAY PROVEN — of a failed run: it fails again at "
+        _emit(f"⟲ REPLAY PROVEN — of a failed run: it fails again at "
               f"exactly the same entry, for the same reason "
               f"({failure})")
         print(f"   {len(new)} receipts reproduced exactly; chain "
               f"head {RUNTIME['chain'][:16]}… matches the original")
         _scope_line()
         return 0
-    print(f"⟲ REPLAY PROVEN — {len(new)} receipts reproduced exactly "
+    _emit(f"⟲ REPLAY PROVEN — {len(new)} receipts reproduced exactly "
           f"from testimony alone; no power touched the world twice")
     print(f"   chain head {RUNTIME['chain'][:16]}… — identical to "
           f"the original run")
