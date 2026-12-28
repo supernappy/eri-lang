@@ -1,5 +1,62 @@
 # Eri 2.9 — release notes
 
+**Eri 2.10.0 — 2026-12-27.** Adds the compound
+forms (TOKEN-DESIGN-PASS-002) to the
+interpreter and the checker, on the shipped
+2.9.9 line: core `get(m, k, default)` —
+presence is key membership, so a key holding
+a falsy value returns it, not the default —
+counted ranges `range(start, stop[, step])`
+with named faults, list and text slicing
+`xs[a:b]`, core `fill(n, v)`, the conditional
+expression `A if C else B`, `+=` and `-=`
+defined as exactly their longhand, core
+`sum(xs)`, infix membership `in` / `not in`,
+else-if chains, lambda expressions
+`fn(params) { body }` — closures carrying no
+`requires`/`ensures`; vows stay on named
+declarations — and parallel declaration and
+assignment with every right-hand side
+evaluated before any binding. The counted
+range repairs a shipped wart as a recorded
+behaviour change: the 1-arg builtin silently
+discarded extra arguments, so `range(1, 4)`
+returned `[0]`; it now computes `[1, 2, 3]`
+and refuses bad counts, steps, and types by
+name. The checker's audits walk the new
+forms as they walk the old — a gated power
+inside a lambda faults the grant audit
+without a grant, and a grant buried in a
+lambda faults as buried — and none of the
+forms is a power: no form reads, writes,
+fetches, pays, or seals. Scope, stated
+plainly: the forms are interpreter and
+checker surface. The JS compiler refuses the
+new syntax by name at compile time and the
+new builtins loudly at run time (no silent
+miscompile), and the F2 range repair is
+interpreter-only — the JS backend carries
+its own 1-arg `range`, unchanged, so
+compiled `range(1, 4)` still prints `[0]`
+there. TOKEN-MEASUREMENT-002 measures this
+release's Eri legs BEHIND under all four
+tokenizers with every median improved
+(o200k_base A_py 1.345 → 1.286, A_js 1.255 →
+1.224); 001's BEHIND stands untouched as the
+shipped language's grade before this
+release. Proofs on the release tree:
+prove_parity holds, prove_292_fixes 35/35,
+the design002 verification surface re-run in
+full with outcomes identical to the
+candidate's (15/15 named fault cases fault
+by name; the lambda grant-audit cases hold),
+the TOKEN-MEASUREMENT corpus baseline 24/24
+byte-identical against shipped 2.9.9, and
+prove_package 11/11 on the owner's Mac. The
+2.9.9 declaration hardening, the 2.9.8
+resolver repair, and the 2.9.7 capsule
+authentication are carried unchanged.
+
 **Eri 2.9.9 — 2026-12-27.** Hardens the
 signature-declaration surface (TESTIFY 005),
 composed onto the 2.9.8 line (COMPOSE-299). A

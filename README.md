@@ -10,35 +10,38 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.9 distribution
-(2026-12-27) hardens the signature-declaration
-surface (TESTIFY 005), composed onto the 2.9.8
-line. A receipt's sidecar declares its signature
-format and profile; on the shipped 2.9.6, 2.9.7,
-and 2.9.8 lines a duplicated format or profile
-key was silently absorbed by the parser — the
-identical-duplicate forms were accepted as valid
-declared — and a key present with a null value
-was read as absent, in one form standing as a
-silent compatibility acceptance. The declaration
-surface now parses the sidecar pair-preservingly:
-a duplicated key refuses as malformed
-(duplicate_format / duplicate_profile) whether
-the values agree or differ, and a null-valued
-key refuses by name (format_null / profile_null),
-never read as absent and never reaching the
-compatibility branch — on the engine, the
-standalone verifier, and the browser verifier
-alike. TESTIFY 005's battery passes in full on
-this toolchain (145/145 records, the 25 control
-constructions unmoved) and its regression corpus
-holds. The 2.9.8 resolver repair is carried
-unchanged — a module resolves under its .eri
-name first, the pre-rename .ola name as legacy
-fallback — as are the 2.9.7 capsule
-authentication and TESTIFY 004's authenticated
-profile declarations.
-The engine seals as 2.9.9, and every chain still
+> `LICENSE-MAP.md`). The 2.10.0 distribution
+> (2026-12-27) adds the compound forms
+> (TOKEN-DESIGN-PASS-002) to the interpreter
+> and the checker: `get(m, k, default)` with
+> presence semantics in core, counted ranges
+> `range(start, stop[, step])` with named
+> faults — repairing the shipped wart that
+> silently discarded extra arguments
+> (`range(1, 4)` returned `[0]`) — list and
+> text slicing, `fill(n, v)`, the conditional
+> expression, `+=` and `-=` as exactly their
+> longhand, `sum(xs)`, infix `in` / `not in`,
+> else-if chains, lambda expressions carrying
+> no `requires`/`ensures`, and parallel
+> declaration and assignment, with every
+> right-hand side evaluated before any
+> binding. The checker's audits walk the new
+> forms as they walk the old, and none of the
+> forms is a power. The forms are interpreter
+> and checker surface: the JS compiler
+> refuses the new syntax by name at compile
+> time and the new builtins loudly at run
+> time, and the JS backend's own 1-arg
+> `range` is unchanged, so compiled
+> `range(1, 4)` still prints `[0]` there.
+> TOKEN-MEASUREMENT-002 measures this
+> release's Eri legs BEHIND under all four
+> tokenizers, with every median improved.
+> The 2.9.9 declaration hardening, the 2.9.8
+> resolver repair, and the 2.9.7 capsule
+> authentication are carried unchanged.
+The engine seals as 2.10.0, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the

@@ -78,7 +78,7 @@ def tokenize(src):
             word = src[i:j]
             toks.append(Token("KW" if word in KEYWORDS else "IDENT", word, line))
             i = j
-        elif src[i:i + 2] in ("==", "!=", "<=", ">="):
+        elif src[i:i + 2] in ("==", "!=", "<=", ">=", "+=", "-="):
             toks.append(Token("OP", src[i:i + 2], line)); i += 2
         elif c in "+-*/%(){}<>=,;[]:.":
             toks.append(Token("OP", c, line)); i += 1
@@ -173,6 +173,66 @@ class Parser:
             self.pos = save
             return None
 
+    def try_multiset(self):
+        """TOKEN-DESIGN-PASS-002 F11: IDENT (',' IDENT)+ '=' expr
+        (',' expr)* — parallel assignment. Decided by a token
+        scan first, so a non-match consumes nothing and a match
+        faults in the open (a count mismatch names itself)."""
+        i = self.pos
+        def tok(j):
+            return self.toks[j] if j < len(self.toks) else self.toks[-1]
+        if tok(i).kind != "IDENT":
+            return None
+        names = [tok(i).value]; i += 1
+        commas = 0
+        while tok(i).kind == "OP" and tok(i).value == "," \
+                and tok(i + 1).kind == "IDENT":
+            names.append(tok(i + 1).value); i += 2; commas += 1
+        if commas == 0 or not (tok(i).kind == "OP" and tok(i).value == "="):
+            return None
+        self.pos = i + 1
+        exprs = [self.parse_expr()]
+        while self.at_op(","):
+            self.next(); self.skip_newlines()
+            exprs.append(self.parse_expr())
+        if len(exprs) != len(names):
+            raise OlaError(
+                f"a parallel assignment binds {len(names)} names "
+                f"but {len(exprs)} values were given")
+        return ("setmulti", names, exprs)
+
+    def try_augassign(self):
+        """TOKEN-DESIGN-PASS-002 F6: target ('+='|'-=') expr, or
+        backtrack. Desugars to exactly the longhand: t = t + e."""
+        save = self.pos
+        try:
+            if self.peek().kind != "IDENT":
+                return None
+            node = ("var", self.next().value)
+            while True:
+                if self.at_op("["):
+                    self.next()
+                    idx = self.parse_expr()
+                    self.expect_op("]")
+                    node = ("index", node, idx)
+                elif self.at_op("."):
+                    self.next()
+                    k = self.next()
+                    if k.kind != "IDENT":
+                        raise OlaError("expected a field name after '.'")
+                    node = ("index", node, ("str", k.value))
+                else:
+                    break
+            if self.at_op("+=", "-="):
+                op = self.next().value[0]
+                rhs = self.parse_expr()
+                return (node, ("binop", op, node, rhs))
+            self.pos = save
+            return None
+        except OlaError:
+            self.pos = save
+            return None
+
     def parse_stmt(self):
         if self.at_kw("import"):
             self.next()
@@ -186,6 +246,30 @@ class Parser:
             name = self.next()
             if name.kind != "IDENT":
                 raise OlaError(f"line {name.line}: expected a name after 'let'")
+            if self.at_op(","):
+                # TOKEN-DESIGN-PASS-002 F11: parallel declaration —
+                # let a, b = e1, e2. Every right-hand side is parsed
+                # here and evaluated before any name is bound (see
+                # exec_stmt "letmulti").
+                names = [name.value]
+                while self.at_op(","):
+                    self.next()
+                    n = self.next()
+                    if n.kind != "IDENT":
+                        raise OlaError(f"line {n.line}: expected a name "
+                                       f"in a parallel declaration")
+                    names.append(n.value)
+                self.expect_op("=")
+                exprs = [self.parse_expr()]
+                while self.at_op(","):
+                    self.next(); self.skip_newlines()
+                    exprs.append(self.parse_expr())
+                if len(exprs) != len(names):
+                    raise OlaError(
+                        f"line {name.line}: a parallel declaration "
+                        f"binds {len(names)} names but {len(exprs)} "
+                        f"values were given")
+                return ("letmulti", names, exprs)
             self.expect_op("=")
             return ("let", name.value, self.parse_expr())
         if self.at_kw("grant"):
@@ -319,7 +403,12 @@ class Parser:
             if self.at_kw("else"):
                 self.next()
                 self.skip_newlines()
-                otherwise = self.parse_block()
+                if self.at_kw("if"):
+                    # TOKEN-DESIGN-PASS-002 F9: an else-if chain is
+                    # exactly an if nested in the else block.
+                    otherwise = [self.parse_stmt()]
+                else:
+                    otherwise = self.parse_block()
             else:
                 self.pos = save
             return ("if", cond, then, otherwise)
@@ -373,10 +462,33 @@ class Parser:
         lv = self.try_lvalue()
         if lv is not None:
             return ("settarget", lv[0], lv[1])
+        ms = self.try_multiset()
+        if ms is not None:
+            return ms
+        aug = self.try_augassign()
+        if aug is not None:
+            return ("settarget", aug[0], aug[1])
         return ("expr", self.parse_expr())
 
     def parse_expr(self):
-        return self.parse_or()
+        return self.parse_cond()
+
+    def parse_cond(self):
+        # TOKEN-DESIGN-PASS-002 F5: the conditional expression
+        # A if C else B — looser than 'or' on every side; the
+        # else branch is itself a conditional expression.
+        value = self.parse_or()
+        if self.at_kw("if"):
+            self.next()
+            cond = self.parse_or()
+            t = self.next()
+            if t.kind != "KW" or t.value != "else":
+                raise OlaError(
+                    f"line {t.line}: a conditional expression is "
+                    f"'A if C else B' — the 'else' is missing")
+            other = self.parse_cond()
+            return ("ifexpr", cond, value, other)
+        return value
 
     def _binop(self, sub, ops, kw_ops=()):
         left = sub()
@@ -399,7 +511,28 @@ class Parser:
         return self._binop(self.parse_cmp, ("==", "!="))
 
     def parse_cmp(self):
-        return self._binop(self.parse_term, ("<", "<=", ">", ">="))
+        # TOKEN-DESIGN-PASS-002 F8: 'in' / 'not in' ride at
+        # comparison precedence, in the same left-associative
+        # chain as <, <=, >, >=.
+        left = self.parse_term()
+        while True:
+            t = self.peek()
+            if t.kind == "OP" and t.value in ("<", "<=", ">", ">="):
+                op = self.next().value
+                self.skip_newlines()
+                left = ("binop", op, left, self.parse_term())
+            elif t.kind == "KW" and t.value == "in":
+                self.next()
+                self.skip_newlines()
+                left = ("binop", "in", left, self.parse_term())
+            elif t.kind == "KW" and t.value == "not" \
+                    and self.peek(1).kind == "KW" \
+                    and self.peek(1).value == "in":
+                self.next(); self.next()
+                self.skip_newlines()
+                left = ("binop", "not in", left, self.parse_term())
+            else:
+                return left
 
     def parse_term(self):
         return self._binop(self.parse_factor, ("+", "-"))
@@ -450,10 +583,28 @@ class Parser:
             if self.at_op("["):
                 self.next()
                 self.skip_newlines()
-                idx = self.parse_expr()
+                if self.at_op(":"):
+                    # TOKEN-DESIGN-PASS-002 F3: slicing — xs[a:b],
+                    # xs[a:], xs[:b], xs[:]. A step is a parse
+                    # fault (the ':' after a second bound is not
+                    # consumed here, so expect_op("]") refuses it).
+                    lo = None
+                else:
+                    first = self.parse_expr()
+                    self.skip_newlines()
+                    if not self.at_op(":"):
+                        self.expect_op("]")
+                        expr = ("index", expr, first)
+                        continue
+                    lo = first
+                self.next()  # the ':'
                 self.skip_newlines()
+                hi = None
+                if not self.at_op("]"):
+                    hi = self.parse_expr()
+                    self.skip_newlines()
                 self.expect_op("]")
-                expr = ("index", expr, idx)
+                expr = ("slice", expr, lo, hi)
             elif self.at_op("."):
                 self.next()
                 k = self.next()
@@ -511,6 +662,26 @@ class Parser:
                 raise OlaError("'parallel' needs at least one "
                                "'branch' block")
             return ("parallel", branches)
+        if t.kind == "KW" and t.value == "fn":
+            # TOKEN-DESIGN-PASS-002 F10: an anonymous function
+            # expression — fn(params) { body }. No requires /
+            # ensures: vows live on named declarations.
+            self.expect_op("(")
+            params = []
+            if not self.at_op(")"):
+                while True:
+                    p = self.next()
+                    if p.kind != "IDENT":
+                        raise OlaError(f"line {p.line}: expected a "
+                                       f"parameter name")
+                    params.append(p.value)
+                    if self.at_op(","):
+                        self.next(); continue
+                    break
+            self.expect_op(")")
+            self.skip_newlines()
+            body = self.parse_block()
+            return ("lambda", params, body)
         if t.kind == "NUMBER":
             return ("num", t.value)
         if t.kind == "STRING":
@@ -559,6 +730,14 @@ def unparse(node):
         return (unparse(node[1]) + "("
                 + ", ".join(unparse(a) for a in node[2]) + ")")
     if kind == "index": return unparse(node[1]) + "[...]"
+    if kind == "slice":
+        lo = unparse(node[2]) if node[2] is not None else ""
+        hi = unparse(node[3]) if node[3] is not None else ""
+        return f"{unparse(node[1])}[{lo}:{hi}]"
+    if kind == "ifexpr":
+        return (f"{unparse(node[2])} if {unparse(node[1])} "
+                f"else {unparse(node[3])}")
+    if kind == "lambda": return "fn(...) {...}"
     if kind == "list": return "[...]"
     if kind == "record": return "{...}"
     return "?"
@@ -1772,6 +1951,11 @@ def _local_names(stmts):
         if isinstance(node, tuple):
             if node and node[0] in ("let", "for", "fn"):
                 names.add(node[1])
+            if node and node[0] == "letmulti":
+                # TOKEN-DESIGN-PASS-002 F11: every parallel
+                # name is a local
+                for n in node[1]:
+                    names.add(n)
             for x in node:
                 walk(x)
         elif isinstance(node, list):
@@ -1864,6 +2048,18 @@ def _rename_stmt(node, own, prefix, amap, protected=frozenset()):
         return ("settarget",
                 _rename_expr(node[1], own, prefix, amap, protected),
                 _rename_expr(node[2], own, prefix, amap, protected))
+    if kind == "letmulti":
+        # TOKEN-DESIGN-PASS-002 F11: like "let", per name
+        return ("letmulti",
+                [prefix + n if n in own else n for n in node[1]],
+                [_rename_expr(e, own, prefix, amap, protected)
+                 for e in node[2]])
+    if kind == "setmulti":
+        return ("setmulti",
+                [prefix + n if n in own and n not in protected
+                 else n for n in node[1]],
+                [_rename_expr(e, own, prefix, amap, protected)
+                 for e in node[2]])
     if kind == "if":
         return ("if",
                 _rename_expr(node[1], own, prefix, amap, protected),
@@ -2370,7 +2566,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.9"
+ERI_VERSION = "2.10.0"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -7168,7 +7364,82 @@ def _builtin_keys(args):
     return list(args[0].keys())
 
 def _builtin_range(args):
-    return list(range(int(args[0])))
+    # TOKEN-DESIGN-PASS-002 F2: range(stop), range(start, stop),
+    # range(start, stop, step) — Python's range semantics.
+    # 2.9.9's one-argument body silently dropped extra
+    # arguments (range(1, 4) returned [0]); a wrong count now
+    # faults by name, as do a zero step and a non-number.
+    if len(args) == 1:
+        start, stop, step = 0, args[0], 1
+    elif len(args) == 2:
+        start, stop, step = args[0], args[1], 1
+    elif len(args) == 3:
+        start, stop, step = args[0], args[1], args[2]
+    else:
+        raise OlaError(
+            f"range takes 1 to 3 arguments — (stop), "
+            f"(start, stop) or (start, stop, step) — "
+            f"got {len(args)}")
+    for v in (start, stop, step):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise OlaError(f"range needs whole numbers, "
+                           f"got {_type_name(v)}")
+    start, stop, step = int(start), int(stop), int(step)
+    if step == 0:
+        raise OlaError("range's step cannot be 0")
+    return list(range(start, stop, step))
+
+def _builtin_get(args):
+    # TOKEN-DESIGN-PASS-002 F1: get(record, key, default) —
+    # the record's value at the key when the key is present
+    # (a key holding nothing returns nothing, not the
+    # default), else the default.
+    if len(args) != 3:
+        raise OlaError(f"get takes 3 arguments (record, key, "
+                       f"default), got {len(args)}")
+    m, k, d = args
+    if not isinstance(m, dict):
+        raise OlaError(f"get needs a record, "
+                       f"got {_type_name(m)}")
+    try:
+        return m[k] if k in m else d
+    except TypeError:
+        raise OlaError(f"get: {fmt(k)} cannot be a record key")
+
+def _builtin_fill(args):
+    # TOKEN-DESIGN-PASS-002 F4: fill(n, v) — a list of n
+    # elements, each the value v (one value in every slot,
+    # as pushing the same value n times would leave it).
+    if len(args) != 2:
+        raise OlaError(f"fill takes 2 arguments (count, "
+                       f"value), got {len(args)}")
+    n = args[0]
+    if isinstance(n, bool) or not isinstance(n, (int, float)) \
+            or int(n) != n or n < 0:
+        raise OlaError(f"fill needs a whole count of 0 or "
+                       f"more, got {fmt(n)}")
+    return [args[1] for _ in range(int(n))]
+
+def _builtin_sum(args):
+    # TOKEN-DESIGN-PASS-002 F7: sum(xs) — the total of a list
+    # of numbers; integers total to an integer; the empty
+    # list totals 0.
+    if len(args) != 1:
+        raise OlaError(f"sum takes 1 argument (a list of "
+                       f"numbers), got {len(args)}")
+    xs = args[0]
+    if isinstance(xs, LazySeq):
+        xs = xs.materialize()
+    if not isinstance(xs, list):
+        raise OlaError(f"sum needs a list of numbers, "
+                       f"got {_type_name(xs)}")
+    total = 0
+    for i, el in enumerate(xs):
+        if not _is_number(el):
+            raise OlaError(f"sum needs numbers — element {i} "
+                           f"is {_type_name(el)}")
+        total += el
+    return total
 
 def _builtin_sha256(args):
     # G4 (adoption worklist, BUILDABLE item 6): a general content
@@ -14716,7 +14987,9 @@ def _builtin_balance_of(args):
     return _balance_of(str(args[0]))
 
 BUILTINS = {"len": _builtin_len, "push": _builtin_push, "keys": _builtin_keys,
-            "range": _builtin_range, "upper": _builtin_upper,
+            "range": _builtin_range, "get": _builtin_get,
+            "fill": _builtin_fill, "sum": _builtin_sum,
+            "upper": _builtin_upper,
             "sha256": _builtin_sha256, "ord": _builtin_ord,
             "chr": _builtin_chr, "list_dir": _builtin_list_dir,
             "program_args": _builtin_program_args,
@@ -15045,6 +15318,57 @@ def _eval_parallel(node, env):
             f"declared order")
     return results
 
+def _slice_value(obj, lo, hi):
+    """TOKEN-DESIGN-PASS-002 F3: Python slice semantics on a
+    list or a text — omitted bounds default to the ends,
+    negative bounds count from the end, out-of-range bounds
+    clamp, lo > hi is empty. The result is a new list / a
+    substring, never a view."""
+    if isinstance(obj, Tensor):
+        raise OlaError("cannot slice a tensor — tensors keep "
+                       "tslice for their slicing")
+    if not isinstance(obj, (list, str)):
+        raise OlaError(f"cannot slice {_type_name(obj)} — "
+                       f"slicing works on lists and text")
+    n = len(obj)
+    def bound(v, default, which):
+        if v is None:
+            return default
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise OlaError(f"a slice's {which} bound must be a "
+                           f"whole number, got {_type_name(v)}")
+        if int(v) != v:
+            raise OlaError(f"a slice's {which} bound must be a "
+                           f"whole number, got {fmt(v)}")
+        v = int(v)
+        if v < 0:
+            v += n
+        return max(0, min(n, v))
+    return obj[bound(lo, 0, "lower"):bound(hi, n, "upper")]
+
+def _membership(item, container):
+    """TOKEN-DESIGN-PASS-002 F8: the 'in' test — an element of
+    a list (by ==), a key of a record, a substring of a text."""
+    if isinstance(container, Tensor):
+        raise OlaError("'in' needs a list, a record or text on "
+                       "its right — got a tensor; test elements "
+                       "with tat")
+    if isinstance(container, list):
+        return any(el == item for el in container)
+    if isinstance(container, dict):
+        try:
+            return item in container
+        except TypeError:
+            raise OlaError(f"{fmt(item)} cannot be a record key, "
+                           f"so it cannot be looked up with 'in'")
+    if isinstance(container, str):
+        if not isinstance(item, str):
+            raise OlaError(f"'in' on text needs text on its "
+                           f"left, got {_type_name(item)}")
+        return item in container
+    raise OlaError(f"'in' needs a list, a record or text on its "
+                   f"right, got {_type_name(container)}")
+
 def eval_expr(node, env):
     kind = node[0]
     if kind in ("num", "str", "bool"):
@@ -15085,6 +15409,18 @@ def eval_expr(node, env):
             return obj[idx]
         except (KeyError, IndexError, TypeError):
             raise OlaError(f"cannot read index {fmt(idx)} here")
+    if kind == "slice":
+        # TOKEN-DESIGN-PASS-002 F3: slicing is an observation,
+        # like indexing — lazy operands render on the way in.
+        obj = eval_expr(node[1], env)
+        obj = obj.force() if isinstance(obj, Lazy) else obj
+        if isinstance(obj, LazySeq):
+            obj = obj.materialize()
+        lo = eval_expr(node[2], env) if node[2] is not None else None
+        hi = eval_expr(node[3], env) if node[3] is not None else None
+        lo = lo.force() if isinstance(lo, Lazy) else lo
+        hi = hi.force() if isinstance(hi, Lazy) else hi
+        return _slice_value(obj, lo, hi)
     if kind == "neg":
         v = eval_expr(node[1], env)
         v = v.force() if isinstance(v, Lazy) else v
@@ -15095,6 +15431,15 @@ def eval_expr(node, env):
         return -v
     if kind == "not":
         return not truthy(eval_expr(node[1], env))
+    if kind == "ifexpr":
+        # TOKEN-DESIGN-PASS-002 F5: exactly one branch evaluates.
+        if truthy(eval_expr(node[1], env)):
+            return eval_expr(node[2], env)
+        return eval_expr(node[3], env)
+    if kind == "lambda":
+        # TOKEN-DESIGN-PASS-002 F10: a function value closing
+        # over its defining environment; no vows (charter §3).
+        return Function("<fn>", node[1], None, None, node[2], env)
     if kind == "binop":
         op = node[1]
         if op == "and":
@@ -15111,6 +15456,11 @@ def eval_expr(node, env):
             left = left.materialize()
         if isinstance(right, LazySeq):
             right = right.materialize()
+        if op in ("in", "not in"):
+            # TOKEN-DESIGN-PASS-002 F8: membership — element of
+            # a list, key of a record, substring of a text.
+            found = _membership(left, right)
+            return found if op == "in" else not found
         if isinstance(left, Tensor) or isinstance(right, Tensor):
             # the tensor stone: whole-tensor operations, with
             # the shape vow judged here when the checker could
@@ -15215,6 +15565,16 @@ def exec_stmt(node, env):
     kind = node[0]
     if kind == "let":
         env.set_local(node[1], eval_expr(node[2], env))
+    elif kind == "letmulti":
+        # TOKEN-DESIGN-PASS-002 F11: every right-hand side is
+        # evaluated before any name is bound.
+        values = [eval_expr(e, env) for e in node[2]]
+        for name, v in zip(node[1], values):
+            env.set_local(name, v)
+    elif kind == "setmulti":
+        values = [eval_expr(e, env) for e in node[2]]
+        for name, v in zip(node[1], values):
+            env.assign(name, v)
     elif kind == "settarget":
         target, value = node[1], eval_expr(node[2], env)
         if target[0] == "var":

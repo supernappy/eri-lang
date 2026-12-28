@@ -228,6 +228,28 @@ def walk_expr(e, scan, in_ensures=False):
         walk_expr(callee, scan, in_ensures)
         for a in e[2]:
             walk_expr(a, scan, in_ensures)
+    elif kind == "ifexpr":
+        # TOKEN-DESIGN-PASS-002 F5: all three children audited
+        walk_expr(e[1], scan, in_ensures)
+        walk_expr(e[2], scan, in_ensures)
+        walk_expr(e[3], scan, in_ensures)
+    elif kind == "slice":
+        # TOKEN-DESIGN-PASS-002 F3
+        walk_expr(e[1], scan, in_ensures)
+        if e[2] is not None:
+            walk_expr(e[2], scan, in_ensures)
+        if e[3] is not None:
+            walk_expr(e[3], scan, in_ensures)
+    elif kind == "lambda":
+        # TOKEN-DESIGN-PASS-002 F10: a lambda body is audited
+        # like a function body at the lambda's position —
+        # parameters are definitions, and names, gated powers
+        # and grants inside the body are all seen here, so no
+        # audit can be bypassed by hiding code in a lambda.
+        for p in e[1]:
+            scan.defined.add(p)
+        for x in e[2]:
+            walk_stmt(x, scan)
 
 def walk_stmt(s, scan, top=False):
     kind = s[0]
@@ -318,6 +340,17 @@ def walk_stmt(s, scan, top=False):
     elif kind == "settarget":
         walk_expr(s[1], scan)
         walk_expr(s[2], scan)
+    elif kind == "letmulti":
+        # TOKEN-DESIGN-PASS-002 F11
+        for n in s[1]:
+            scan.defined.add(n)
+        for e in s[2]:
+            walk_expr(e, scan)
+    elif kind == "setmulti":
+        for n in s[1]:
+            walk_expr(("var", n), scan)
+        for e in s[2]:
+            walk_expr(e, scan)
     elif kind == "fn":
         name, params, req, ens, body = s[1], s[2], s[3], s[4], s[5]
         scan.defined.add(name)
@@ -1894,6 +1927,12 @@ def _count_assigns(stmts, name):
             continue
         kind = s[0]
         if kind == "let" and s[1] == name:
+            n += 1
+        elif kind == "letmulti" and name in s[1]:
+            # TOKEN-DESIGN-PASS-002 F11: a parallel binding of
+            # the name counts, as a let of it does
+            n += 1
+        elif kind == "setmulti" and name in s[1]:
             n += 1
         elif kind == "settarget" and s[1][0] == "var" \
                 and s[1][1] == name:

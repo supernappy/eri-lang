@@ -6,4 +6,4 @@ files, exactly as in the source tree. `eri_lang.cli` is the `eri`
 console command.
 """
 
-__version__ = "2.9.9"
+__version__ = "2.10.0"

@@ -68,7 +68,28 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > profile_null), never read as absent, on the
 > engine, the standalone verifier, and the
 > browser verifier alike; the engine seals as
-> 2.9.9). It is **ahead of the published `eri-lang` 2.8.2
+> 2.9.9 — 2.10.0 (TOKEN-DESIGN-PASS-002) adds
+> the compound forms to the interpreter and
+> the checker: `get(m, k, default)` with
+> presence semantics, counted ranges
+> `range(start, stop[, step])` with named
+> faults — repairing the 1-arg builtin's
+> silent discard of extra arguments — list
+> and text slicing, `fill(n, v)`, the
+> conditional expression, `+=` and `-=` as
+> exactly their longhand, `sum(xs)`, infix
+> `in` / `not in`, else-if chains, lambda
+> expressions carrying no
+> `requires`/`ensures`, and parallel
+> declaration and assignment; the checker's
+> audits walk the new forms, none of the
+> forms is a power, and the forms are
+> interpreter and checker surface only — the
+> JS backend refuses the new syntax by name
+> at compile time, and its own 1-arg `range`
+> is unchanged, so compiled `range(1, 4)`
+> still prints `[0]` there; the engine seals
+> as 2.10.0). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its
