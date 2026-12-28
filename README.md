@@ -10,32 +10,35 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.8 distribution
-(2026-12-27) repairs the module resolver's rename
-residue (REPAIR-RESOLVER-001). Since the
-2026-12-21 rename, a module is authored and
-installed under the .eri name — the name `pkg add`
-installs and the std shelf carries — but the
-resolver still appended the pre-rename .ola name
-only, so a fetched package's module never
-resolved: prove_package step 7 (a program
-importing a fetched package, run end to end)
-failed on the shipped 2.9.6 and 2.9.7 lines. The
-resolver now tries the .eri name first and falls
-back to the pre-rename .ola name, so fetched
-packages import end to end while packages and
-libraries published before the rename keep
-working exactly as they are. prove_package is
-hardened in the same repair — its build step
-asserts the built artifacts' identity rather than
-their existence, and its step results are written
-on every exit path — and the hardened proof
-passes 11/11 on the Mac, with the legacy fallback
-demonstrated end to end on a constructed
-pre-rename package. The 2.9.7 capsule
+> `LICENSE-MAP.md`). The 2.9.9 distribution
+(2026-12-27) hardens the signature-declaration
+surface (TESTIFY 005), composed onto the 2.9.8
+line. A receipt's sidecar declares its signature
+format and profile; on the shipped 2.9.6, 2.9.7,
+and 2.9.8 lines a duplicated format or profile
+key was silently absorbed by the parser — the
+identical-duplicate forms were accepted as valid
+declared — and a key present with a null value
+was read as absent, in one form standing as a
+silent compatibility acceptance. The declaration
+surface now parses the sidecar pair-preservingly:
+a duplicated key refuses as malformed
+(duplicate_format / duplicate_profile) whether
+the values agree or differ, and a null-valued
+key refuses by name (format_null / profile_null),
+never read as absent and never reaching the
+compatibility branch — on the engine, the
+standalone verifier, and the browser verifier
+alike. TESTIFY 005's battery passes in full on
+this toolchain (145/145 records, the 25 control
+constructions unmoved) and its regression corpus
+holds. The 2.9.8 resolver repair is carried
+unchanged — a module resolves under its .eri
+name first, the pre-rename .ola name as legacy
+fallback — as are the 2.9.7 capsule
 authentication and TESTIFY 004's authenticated
-profile declarations are carried unchanged.
-The engine seals as 2.9.8, and every chain still
+profile declarations.
+The engine seals as 2.9.9, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the

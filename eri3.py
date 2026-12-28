@@ -2370,7 +2370,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.8"
+ERI_VERSION = "2.9.9"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -2865,9 +2865,37 @@ SIGNATURE_FORMAT = "ola-signature-2"
 SIGNATURE_PROFILES = ("v1", "legacy")
 
 
+def _parse_sidecar_text(text):
+    """Parse a sidecar's JSON text pair-preservingly
+    (TESTIFY 005). Returns (side, dup): side is the ordinary
+    dict — the last value of a repeated key wins, exactly as
+    every parser here has always read it — and dup is the
+    first duplicated declaration field ("format" before
+    "profile") among the text's TOP-LEVEL keys, or None.
+    A declaration two judges could read two ways is refused
+    by name (TESTIFY 005 FREEZE §3 step 0); it is never
+    normalized."""
+    tops = []
+
+    def _hook(pairs):
+        tops.append(pairs)
+        return dict(pairs)
+
+    side = json.loads(text, object_pairs_hook=_hook)
+    dup = None
+    if isinstance(side, dict) and tops:
+        keys = [k for k, _v in tops[-1]]
+        for field in ("format", "profile"):
+            if keys.count(field) > 1:
+                dup = field
+                break
+    return side, dup
+
+
 def _signature_judgment(side, head, pk, sig,
                         require_profile=None,
-                        require_declared=False):
+                        require_declared=False,
+                        dup_field=None):
     """Judge a non-segmented sidecar's signature under
     TESTIFY 004's declaration semantics (Shape B). Returns a
     dict: outcome (valid / invalid / mismatch / unknown /
@@ -2881,8 +2909,29 @@ def _signature_judgment(side, head, pk, sig,
     if degen is not None:
         return {"outcome": "degenerate", "error": degen,
                 "profile": None, "suffix": None}
+    # TESTIFY 005: presence is a property of the sidecar TEXT.
+    # A key present with a null value is declaration material
+    # present — it is not an absent key, and it never reaches
+    # the compatibility branch (FREEZE §3).
+    fmt_present = "format" in side
+    prof_present = "profile" in side
     fmt = side.get("format")
     prof = side.get("profile")
+    if dup_field is not None:
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         "duplicate_" + dup_field,
+                "profile": None, "suffix": None}
+    if fmt_present and fmt is None:
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         "format_null",
+                "profile": None, "suffix": None}
+    if prof_present and prof is None:
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         "profile_null",
+                "profile": None, "suffix": None}
     if fmt is not None and not isinstance(fmt, str):
         return {"outcome": "malformed",
                 "error": "signature_declaration_malformed: "
@@ -2897,8 +2946,8 @@ def _signature_judgment(side, head, pk, sig,
         return {"outcome": "unknown",
                 "error": f"signature_format_unknown: {fmt}",
                 "profile": prof, "suffix": None}
-    if (fmt is None) != (prof is None):
-        detail = ("profile_without_format" if fmt is None
+    if fmt_present != prof_present:
+        detail = ("profile_without_format" if not fmt_present
                   else "format_without_profile")
         return {"outcome": "malformed",
                 "error": "signature_declaration_malformed: "
@@ -3964,8 +4013,8 @@ def verify_receipts(path, require_profile=None,
     if os.path.exists(sig_path):
         try:
             with open(sig_path) as f:
-                side = json.load(f)
-        except (OSError, json.JSONDecodeError):
+                side, side_dups = _parse_sidecar_text(f.read())
+        except (OSError, ValueError):
             print("⚠ SIGNATURE RECORD MALFORMED — authorship unproven")
             return 1
         try:
@@ -3980,7 +4029,8 @@ def verify_receipts(path, require_profile=None,
         _sj = _signature_judgment(
             side, prev, pk, sig,
             require_profile=require_profile,
-            require_declared=require_declared)
+            require_declared=require_declared,
+            dup_field=side_dups)
         if _sj["outcome"] == "valid":
             print(f"✍ signed by {eriid.fingerprint(pk)} — this "
                   f"testimony has an author, and the signature "
@@ -15622,9 +15672,9 @@ def cmd_replay(path, receipts_path, require_profile=None,
     if os.path.exists(sig_path) and not seg_sig_ok:
         try:
             with open(sig_path) as f:
-                side = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            side = {}
+                side, side_dups = _parse_sidecar_text(f.read())
+        except (OSError, ValueError):
+            side, side_dups = {}, None
         try:
             pk = bytes.fromhex(side["pubkey"])
             sig = bytes.fromhex(side["signature"])
@@ -15648,7 +15698,8 @@ def cmd_replay(path, receipts_path, require_profile=None,
         _sj = _signature_judgment(
             side, prev, pk, sig,
             require_profile=require_profile,
-            require_declared=require_declared)
+            require_declared=require_declared,
+            dup_field=side_dups)
         if _sj["outcome"] == "degenerate":
             print("⟲ REPLAY REFUSED — the testimony's signature "
                   f"is degenerate ({_sj['error']}); degenerate "

@@ -59,7 +59,16 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > keep working, and prove_package is hardened
 > (its build step asserts the built artifacts'
 > identity, and its step results are written on
-> every exit path); the engine seals as 2.9.8). It is **ahead of the published `eri-lang` 2.8.2
+> every exit path); the engine seals as 2.9.8 —
+> 2.9.9 hardens the signature-declaration
+> surface: a duplicated format or profile key
+> in a receipt's sidecar refuses as malformed
+> (duplicate_format / duplicate_profile) and a
+> null-valued key refuses by name (format_null /
+> profile_null), never read as absent, on the
+> engine, the standalone verifier, and the
+> browser verifier alike; the engine seals as
+> 2.9.9). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

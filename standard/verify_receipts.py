@@ -417,6 +417,32 @@ SIGNATURE_FORMAT = "ola-signature-2"
 SIGNATURE_PROFILES = ("v1", "legacy")
 
 
+def _parse_sidecar_text(text):
+    """Parse a sidecar's JSON text pair-preservingly
+    (TESTIFY 005). Returns (side, dup): side is the ordinary
+    dict — the last value of a repeated key wins, exactly as
+    every parser here has always read it — and dup is the
+    first duplicated declaration field ("format" before
+    "profile") among the text's TOP-LEVEL keys, or None.
+    A declaration two judges could read two ways is refused
+    by name (FREEZE §3 step 0); it is never normalized."""
+    tops = []
+
+    def _hook(pairs):
+        tops.append(pairs)
+        return dict(pairs)
+
+    side = json.loads(text, object_pairs_hook=_hook)
+    dup = None
+    if isinstance(side, dict) and tops:
+        keys = [k for k, _v in tops[-1]]
+        for field in ("format", "profile"):
+            if keys.count(field) > 1:
+                dup = field
+                break
+    return side, dup
+
+
 def judge(chain_path, sig_path=None, require_signer=False,
           tree=None, require_profile=None, require_declared=False):
     if require_profile is not None \
@@ -524,7 +550,7 @@ def judge(chain_path, sig_path=None, require_signer=False,
         return 0, verdict
     try:
         with open(sig_path) as f:
-            side = json.load(f)
+            side, side_dups = _parse_sidecar_text(f.read())
         pk = bytes.fromhex(side["pubkey"])
         sig = bytes.fromhex(side["signature"])
     except (OSError, ValueError, KeyError) as e:
@@ -555,6 +581,12 @@ def judge(chain_path, sig_path=None, require_signer=False,
     # declaration-less sidecar in the historical form is
     # judged by inference under the compatibility policy,
     # and the verdict names that it was.
+    # TESTIFY 005: presence is a property of the sidecar TEXT.
+    # A key present with a null value is declaration material
+    # present — it is not an absent key, and it never reaches
+    # the compatibility branch (FREEZE §3).
+    fmt_present = "format" in side
+    prof_present = "profile" in side
     fmt = side.get("format")
     prof = side.get("profile")
 
@@ -566,6 +598,29 @@ def judge(chain_path, sig_path=None, require_signer=False,
                 "signature_declaration": decl,
                 "signature_profile_naming": naming}
 
+    if side_dups is not None:
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             "duplicate_" + side_dups,
+                       **sig_fields())
+        return 1, verdict
+    if fmt_present and fmt is None:
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             "format_null",
+                       **sig_fields(prof if isinstance(prof, str)
+                                    else None))
+        return 1, verdict
+    if prof_present and prof is None:
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             "profile_null",
+                       **sig_fields(None,
+                                    fmt if isinstance(fmt, str)
+                                    else None,
+                                    "declared" if fmt_present
+                                    else None))
+        return 1, verdict
     if fmt is not None and not isinstance(fmt, str):
         verdict.update(verdict="MALFORMED",
                        error="signature_declaration_malformed: "
@@ -584,8 +639,8 @@ def judge(chain_path, sig_path=None, require_signer=False,
                        error=f"signature_format_unknown: {fmt}",
                        **sig_fields(prof, fmt, "declared"))
         return 1, verdict
-    if (fmt is None) != (prof is None):
-        detail = ("profile_without_format" if fmt is None
+    if fmt_present != prof_present:
+        detail = ("profile_without_format" if not fmt_present
                   else "format_without_profile")
         verdict.update(verdict="MALFORMED",
                        error="signature_declaration_malformed: "

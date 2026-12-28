@@ -1,5 +1,60 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.9 — 2026-12-27.** Hardens the
+signature-declaration surface (TESTIFY 005),
+composed onto the 2.9.8 line (COMPOSE-299). A
+receipt's sidecar declares its signature format
+and profile; on the shipped 2.9.6, 2.9.7, and
+2.9.8 lines the declaration was parsed by the
+general JSON reader, and eight constructions
+diverged from the declaration's own law, on the
+engine, the standalone verifier, and the browser
+verifier alike: a duplicated format or profile
+key was silently absorbed — the parser kept the
+last value, and the identical-duplicate forms
+were accepted as VALID declared — and a format
+or profile key present with a null value was
+read as an absent key, in one form reaching the
+compatibility branch and standing as a silent
+compatibility acceptance. The divergences are
+named against those releases; their records
+stand unchanged. The declaration surface now
+parses the sidecar as text, pair-preservingly:
+a duplicated key refuses as MALFORMED
+(`signature_declaration_malformed:
+duplicate_format` / `duplicate_profile`) whether
+the duplicated values agree or differ, and a
+null-valued key refuses as `format_null` /
+`profile_null`, never read as absent and never
+reaching the compatibility branch. TESTIFY 005's
+battery runs in full on the composed toolchain —
+145/145 records across the engine, browser
+verifier, replayer, and agent routes, with the
+25 control constructions unmoved — and its D6
+regression corpus holds: TESTIFY 004's
+historical judgments reproduce identically
+outside the enumerated compatibility naming.
+The browser producer seals the declared format
+itself (TESTIFY 005's D4), and pre-format judges
+still refuse declared receipts as broken — the
+format change's forward cost, stated wherever
+its backward benefit is claimed. The 2.9.8
+resolver repair is carried unchanged: a module
+resolves under its .eri name first, the
+pre-rename .ola name as legacy fallback, and
+its decisive cases pass on this toolchain.
+prove_292_fixes holds at 35/35 and prove_parity
+holds. prove_package was not run for 2.9.9 (not
+a leg of the composition program; its pipx step
+remains environment-blocked on the staging VM) —
+the 11/11 line stands claimed for 2.9.8 on the
+Mac evidence, the declaration patch touches no
+package-resolution code, and no 11/11 claim is
+made for 2.9.9. The distribution is 2.9.9 and
+the engine seals as 2.9.9.
+
+---
+
 **Eri 2.9.8 — 2026-12-27.** Repairs the module
 resolver's rename residue (REPAIR-RESOLVER-001).
 Since the 2026-12-21 Ola→Eri rename, a module is
