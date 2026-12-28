@@ -1,5 +1,95 @@
 # Eri 2.9 — release notes
 
+**Eri 2.10.2 — 2026-12-28.** Ships the
+canonicalizer as a tool and adds floor
+division `//`, on the shipped 2.10.1 line
+(TOKEN-DESIGN-PASS-003, composed under
+the owner's ship order, which also ruled
+ACCEPT on writability-006's acceptance
+item 5, with its gate). `//` is Python
+floor division: exact on big integers,
+an integer result for integer operands,
+and named faults — a zero divisor is
+the house ARITHMETIC FAULT, a
+non-number operand faults as
+`'//' needs two numbers`, a whole-tensor
+operand faults by name. The gate the
+ship had to pass comes from 003's own
+catch: its first candidate's VM backend
+silently miscompiled `//` (the
+executor's catch-all read it as `>=`,
+and printed `true` for `17 // 5`), and
+its JS compiler emitted the operator
+verbatim, where it begins a comment.
+2.10.2 carries the form only where a
+real port is proven against the
+interpreter on a 27-row value matrix —
+negatives in every sign combination,
+big integers, floats, precedence and
+expression contexts — and a 6-case
+fault matrix: the interpreter carries
+it (the reference), the VM carries it
+(27/27 values byte-identical, 6/6 fault
+texts identical; the port also closes
+the executor's catch-all on both paths
+with a named fault for any operator
+without a case), and the JS compiler
+carries it (27/27 and 6/6 identical,
+routed through an exact BigInt helper,
+`__floordiv`, never the verbatim
+operator). The native and WASM
+compilers refuse `//` by name in every
+probed position (`unsupported operator
+'//'`) — their number model is C
+doubles, which cannot carry the form's
+exact big-integer semantics; that is
+the standing native number-model
+limitation, not a defect of the form.
+The canonicalizer ships as a tool
+inside the package: `eri canon`
+(ericanon.py), its rule body
+byte-identical to 003's measured probe,
+rewriting verbose-hand Eri into the
+canonical hand by shape-checked
+transforms, every firing logged, its
+inputs never edited. Its soundness
+gate re-ran against the shipped
+candidate: the 24-program corpus
+canonicalizes byte-identically to 003's
+arm-(c) outputs (90 firings), every
+canonicalized program's output on
+2.10.2 is byte-identical to the
+original's on shipped 2.10.1 with the
+checker no worse (24/24), and the
+corpus originals are themselves
+unchanged on 2.10.2 (24/24
+byte-identical, checker identical).
+prove_parity holds and prove_292_fixes
+passes 35/35 on the composed tree, and
+prove_package passes 11/11 on the
+owner's Mac. The canonicalizer's
+measured standing
+(TOKEN-MEASUREMENT-003, the 24-program
+corpus) is pooled o200k tokens 5,348 →
+4,109 (−23.2%), medians o200k 1.196×
+Python / 1.023× JavaScript, cl100k
+1.205/1.026, gpt2 1.003/1.033 (EVEN),
+mistral 1.174/1.025 — MIXED under three
+tokenizers, EVEN under gpt2. The bare
+language's medians on the same ruler
+(measurement-003 arm (b)) are o200k
+1.272/1.224, cl100k 1.272/1.224, gpt2
+1.103/1.168, mistral 1.233/1.151 —
+BEHIND. This release's token standing
+is the canonicalizer's, not the bare
+language's; the two stand side by side
+and are never blended. The 2.10.1
+capsule repairs, the 2.10.0 compound
+forms, the 2.9.9 declaration hardening,
+the 2.9.8 resolver repair, and the
+2.9.7 capsule authentication are
+carried unchanged.
+
 **Eri 2.10.1 — 2026-12-27.** Composes the
 two capsule repairs onto the shipped
 2.10.0 line (COMPOSE-2101; the two deltas

@@ -78,7 +78,7 @@ def tokenize(src):
             word = src[i:j]
             toks.append(Token("KW" if word in KEYWORDS else "IDENT", word, line))
             i = j
-        elif src[i:i + 2] in ("==", "!=", "<=", ">=", "+=", "-="):
+        elif src[i:i + 2] in ("==", "!=", "<=", ">=", "+=", "-=", "//"):
             toks.append(Token("OP", src[i:i + 2], line)); i += 2
         elif c in "+-*/%(){}<>=,;[]:.":
             toks.append(Token("OP", c, line)); i += 1
@@ -538,7 +538,7 @@ class Parser:
         return self._binop(self.parse_factor, ("+", "-"))
 
     def parse_factor(self):
-        return self._binop(self.parse_unary, ("*", "/", "%"))
+        return self._binop(self.parse_unary, ("*", "/", "//", "%"))
 
     def parse_unary(self):
         if self.at_op("-"):
@@ -2623,7 +2623,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.10.1"
+ERI_VERSION = "2.10.2"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -15729,6 +15729,28 @@ def eval_expr(node, env):
         if op == "-": return left - right
         if op == "*": return left * right
         if op == "/": return left / right
+        if op == "//":
+            # 2.10.2 (TOKEN-DESIGN-PASS-003 G1, semantics as
+            # measured there): floor division. Python's // on
+            # the host values: exact for integers, floor
+            # semantics throughout; a zero divisor raises
+            # ZeroDivisionError, which the central wrapper names
+            # as the ARITHMETIC FAULT, exactly as for / and %.
+            if isinstance(left, Tensor) or isinstance(right, Tensor):
+                raise OlaError(
+                    "'//' is not a whole-tensor operation — "
+                    "tensors support + - * / element-wise, "
+                    "dot and matmul")
+            if (isinstance(left, bool) or isinstance(right, bool)
+                    or not isinstance(left, (int, float))
+                    or not isinstance(right, (int, float))):
+                raise OlaError(
+                    f"'//' needs two numbers, got "
+                    f"{_type_name(left)} and {_type_name(right)}")
+            q = left // right
+            if isinstance(left, int) and isinstance(right, int):
+                return q
+            return float(q)
         if op == "%": return left % right
         if op == "==": return left == right
         if op == "!=": return left != right

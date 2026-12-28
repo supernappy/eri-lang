@@ -109,7 +109,28 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > and none of its code ran, under threat
 > model eri-capsule-tm-3
 > (REPAIR-HOST-REGISTRATION-001); the
-> engine seals as 2.10.1). It is **ahead of the published `eri-lang` 2.8.2
+> engine seals as 2.10.1 — 2.10.2
+> (TOKEN-DESIGN-PASS-003, with the owner's
+> writability-006 acceptance of item 5)
+> adds floor division `//`: Python floor
+> semantics, exact on big integers, an
+> integer result for integer operands,
+> and named faults for a zero divisor,
+> for non-number operands, and for
+> whole-tensor operands — carried by the
+> interpreter, the VM and the JS compiler
+> (through an exact BigInt helper, never
+> the verbatim operator) and refused by
+> name by the native and WASM compilers,
+> whose C-double number model cannot
+> carry the form's exact big-integer
+> semantics; and ships the canonicalizer
+> as a tool — `eri canon` (ericanon.py)
+> rewrites verbose-hand Eri into the
+> canonical hand without changing program
+> outputs, its transforms shape-checked
+> and every firing logged; the engine
+> seals as 2.10.2). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

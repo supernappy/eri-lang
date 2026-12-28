@@ -10,7 +10,38 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.10.1 distribution
+> `LICENSE-MAP.md`). The 2.10.2 distribution
+> (2026-12-28) ships the canonicalizer as
+> a tool and adds floor division `//`
+> (TOKEN-DESIGN-PASS-003, with the owner's
+> writability-006 acceptance of item 5).
+> `//` is Python floor division: exact on
+> big integers, an integer result for
+> integer operands, and named faults for
+> a zero divisor (the ARITHMETIC FAULT),
+> for non-number operands, and for
+> whole-tensor operands. It is carried by
+> the interpreter, the VM and the JS
+> compiler — which routes it through an
+> exact BigInt helper, never the verbatim
+> operator (in JavaScript `//` would
+> begin a comment) — and is refused by
+> name by the native and WASM compilers,
+> whose C-double number model cannot
+> carry the form's exact big-integer
+> semantics. The canonicalizer
+> (`eri canon`, ericanon.py) rewrites
+> verbose-hand Eri into the canonical
+> hand without changing program outputs,
+> its transforms shape-checked and every
+> firing logged; its measured standing
+> (TOKEN-MEASUREMENT-003, the 24-program
+> corpus) is a median 1.196x Python /
+> 1.023x JavaScript for canonicalized
+> programs against the bare language's
+> 1.272x / 1.224x on the same ruler — the
+> tool's numbers, not the bare language's.
+> The 2.10.1 distribution
 > (2026-12-27) composes the two capsule
 > repairs onto 2.10.0. Capsule
 > materialization's loose-file surface now
@@ -67,7 +98,7 @@ built so that machine-written code can be *believed*.
 > The 2.9.9 declaration hardening, the 2.9.8
 > resolver repair, and the 2.9.7 capsule
 > authentication are carried unchanged.
-The engine seals as 2.10.1, and every chain still
+The engine seals as 2.10.2, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the
@@ -107,6 +138,7 @@ accepts them forever.
 | `eri replay` | `eri3.py` | re-derive a run from its sealed receipts |
 | `eri build-js` | `eric.py` | compile to JavaScript |
 | `eri build-native` | `erin.py` | compile to a native binary |
+| `eri canon` | `ericanon.py` | rewrite a program into the canonical hand |
 | — | `eriforge.py` | the Forge: spec in → verified, receipted program out |
 | — | `eritools.py` | the MCP seat (`eri_check`, `eri_run`, `eri_verify`, …) |
 | — | `erigraph.py` | programs as sealed graphs — the Alien Form |

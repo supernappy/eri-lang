@@ -432,6 +432,32 @@ function __mod(a, b) {
   if (r !== 0 && ((r < 0) !== (y < 0))) r += y;
   return r;
 }
+function __floordiv(a, b) {
+  // 2.10.2: floor division, the interpreter's semantics —
+  // Python floor division, exact on big integers, named
+  // faults in the interpreter's order: a tensor operand
+  // faults as the interpreter's tensor branch faults it,
+  // a non-number faults by name, a zero divisor is the
+  // ARITHMETIC FAULT. (Emitting the verbatim '//' would
+  // begin a JavaScript comment — the shape TOKEN-DESIGN-
+  // PASS-003's first candidate caught failing loudly.)
+  if (typeof __Tensor !== "undefined"
+      && (a instanceof __Tensor || b instanceof __Tensor))
+    throw new Error(`cannot compare ${__typeName(a)} and ${__typeName(b)} — a tensor has no order; reduce it (tsum, tmean) or compare elements with tat`);
+  if (typeof a === "boolean" || typeof b === "boolean"
+      || (typeof a !== "number" && typeof a !== "bigint")
+      || (typeof b !== "number" && typeof b !== "bigint"))
+    throw new Error(`'//' needs two numbers, got ${__typeOf(a)} and ${__typeOf(b)}`);
+  if (b === 0 || b === 0n)
+    throw new Error("ARITHMETIC FAULT: division by zero — nothing can be divided into zero parts");
+  const ai = __intBig(a), bi = __intBig(b);
+  if (ai !== null && bi !== null) {
+    let q = ai / bi;
+    if (ai % bi !== 0n && ((ai < 0n) !== (bi < 0n))) q -= 1n;
+    return __normInt(q);
+  }
+  return Math.floor(__numVal(a) / __numVal(b));
+}
 function __neg(v) {
   if (typeof v === "bigint") return __normInt(-v);
   return -__numVal(v);
@@ -6125,6 +6151,10 @@ class Gen:
                     rhs = f"__tBinop({json.dumps(op)}, {ta}, {tb})"
                 elif op == "%":
                     rhs = f"__tMod({ta}, {tb})"
+                elif op == "//":
+                    # __floordiv itself faults a tensor operand
+                    # with the interpreter's tensor words
+                    rhs = f"__floordiv({ta}, {tb})"
                 elif op == "==":
                     rhs = f"__tEq({ta}, {tb})"
                 elif op == "!=":
@@ -6165,6 +6195,8 @@ class Gen:
                     rhs = f"__div({ta}, {tb})"
                 elif op == "%":
                     rhs = f"__mod({ta}, {tb})"
+                elif op == "//":
+                    rhs = f"__floordiv({ta}, {tb})"
                 elif op in ("<", "<=", ">", ">="):
                     rhs = f"__cmp({json.dumps(op)}, {ta}, {tb})"
                 else:
@@ -6221,6 +6253,11 @@ class Gen:
                 return f"__div({l}, {r})"
             if op == "%":
                 return f"__mod({l}, {r})"
+            if op == "//":
+                # Route through __floordiv: floor semantics,
+                # exact on big integers, named faults — the
+                # verbatim operator would begin a JS comment
+                return f"__floordiv({l}, {r})"
             js_op = {"and": "&&", "or": "||"}.get(op, op)
             return f"({l} {js_op} {r})"
         if kind == "lazy":

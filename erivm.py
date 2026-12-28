@@ -871,6 +871,14 @@ def _exec_loop(frame):
                     push(left / right)
                 elif arg == "%":
                     push(left % right)
+                elif arg == "//":
+                    # 2.10.2: floor division, the interpreter's
+                    # own operation on the same host values (exact
+                    # for integers, floor throughout; a zero
+                    # divisor's ZeroDivisionError is named the
+                    # ARITHMETIC FAULT by the run wrapper, exactly
+                    # as for / and %)
+                    push(left // right)
                 elif arg == "==":
                     push(left == right)
                 elif arg == "!=":
@@ -881,8 +889,16 @@ def _exec_loop(frame):
                     push(left <= right)
                 elif arg == ">":
                     push(left > right)
-                else:
+                elif arg == ">=":
                     push(left >= right)
+                else:
+                    # an operator with no case here faults by
+                    # name, never falls through into another
+                    # operation (the fall-through is what
+                    # miscompiled '//' in TOKEN-DESIGN-PASS-003's
+                    # first candidate, before its Amendment A)
+                    raise OlaError_(
+                        f"VM BINARY: unsupported operator {arg!r}")
             elif tl is str and tr is str and arg == "+":
                 push(left + right)
             else:
@@ -934,6 +950,24 @@ def _exec_loop(frame):
                     push(left / right)
                 elif arg == "%":
                     push(left % right)
+                elif arg == "//":
+                    # 2.10.2: floor division on forced operands —
+                    # the interpreter's checks and words, in its
+                    # order (a tensor operand never reaches here:
+                    # the tensor branch above judges it first,
+                    # with the same words the interpreter uses)
+                    if (isinstance(left, bool)
+                            or isinstance(right, bool)
+                            or not isinstance(left, (int, float))
+                            or not isinstance(right, (int, float))):
+                        raise OlaError_(
+                            f"'//' needs two numbers, got "
+                            f"{eri3._type_name(left)} and "
+                            f"{eri3._type_name(right)}")
+                    q = left // right
+                    push(q if (type(left) is int
+                               and type(right) is int)
+                         else float(q))
                 elif arg == "==":
                     push(left == right)
                 elif arg == "!=":
@@ -946,6 +980,13 @@ def _exec_loop(frame):
                     push(left > right)
                 elif arg == ">=":
                     push(left >= right)
+                else:
+                    # as in the fast path above: an operator with
+                    # no case here faults by name, never falls
+                    # through silently (TOKEN-DESIGN-PASS-003
+                    # Amendment A's rule, carried into the port)
+                    raise OlaError_(
+                        f"VM BINARY: unsupported operator {arg!r}")
         elif op == "JUMP":
             ip = arg
         elif op == "JUMP_IF_FALSE":
