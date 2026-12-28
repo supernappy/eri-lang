@@ -20,7 +20,9 @@ import loader already reaches it: a program beside the lockfile says
     import "<name>/<module>"
 
 and the standing local-module rule (a file beside the importing
-program) finds <into>/<name>/<module>.ola. No parallel loader exists;
+program) finds <into>/<name>/<module>.eri (a pre-rename package's
+<module>.ola resolves as a legacy fallback — REPAIR-RESOLVER-001).
+No parallel loader exists;
 the interpreter, checker, and JS compiler all resolve the fetched
 module through eri3's one module loader. (The native backend refuses
 imports by name — its standing position, unchanged by this tool.)

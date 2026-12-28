@@ -1,5 +1,51 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.8 — 2026-12-27.** Repairs the module
+resolver's rename residue (REPAIR-RESOLVER-001).
+Since the 2026-12-21 Ola→Eri rename, a module is
+authored and installed under the .eri name — that
+is the name `pkg add` installs (the lockfile
+records greeter.eri) and the name the std shelf is
+staged under — but `_resolve_module_path` still
+appended the pre-rename .ola name only, in both
+its branches. A fetched package's module
+therefore never resolved, and prove_package step
+7 — a program importing a fetched package, run
+end to end — failed identically on the shipped
+2.9.6 and 2.9.7 lines; the defect is named
+against those releases, and their records stand
+unchanged. The resolver now computes the module
+stem and tries the .eri name first, then the .ola
+name as a legacy fallback — the fallback preserves
+old artifacts as they are, it does not rename
+them — and the IMPORT FAILED message names both
+paths tried. prove_package is hardened in the
+same repair, disclosed as its own change: its
+build step asserts the built artifacts' identity
+(the exact wheel and sdist of the declared
+version, and no foreign artifact in dist/),
+step 3 binds `eri version` to the declared
+version, and proof-results.json is written on
+every exit path with a flag distinguishing a
+finished proof from an aborted one. The hardened
+proof passes 11/11 on the owner's Mac — step 7
+included — and the legacy fallback is
+demonstrated end to end: a constructed pre-rename
+package whose module exists only as .ola packs,
+installs, imports, and runs, and where both names
+exist the .eri module wins. prove_292_fixes holds
+at 35/35 and prove_parity holds. One residue of
+the same class is recorded, not repaired: capsule
+materialization serves loose modules under the
+.ola name only, so a loose .eri module beside an
+entry program is not materialized into a capsule
+(fetched package trees are copied entire and are
+unaffected); it is sealed-behavior territory and
+waits on its own charter. The distribution is
+2.9.8 and the engine seals as 2.9.8.
+
+---
+
 **Eri 2.9.7 — 2026-12-27.** Authenticates the
 execution capsule (REPAIR-INVENTORY-004), composed
 onto the 2.9.6 line. The capsule's bindings

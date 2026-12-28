@@ -10,31 +10,32 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.7 distribution
-(2026-12-27) composes REPAIR-INVENTORY-004's
-authenticated capsule onto the 2.9.6 line: before
-any epoch reads a capsule, its complete
-materialization manifest is authenticated against
-a commitment held outside the run's writable
-boundary — a signed manifest digest whose custody
-class the receipt names — and the manifest and
-commitment identities are sealed in the receipt
-so a judge can re-perform the authentication. A
-coordinated rewrite of live tree, capsule, and
-manifest refuses before execution
-(CAPSULE_COMMITMENT_DISAGREES), non-regular files
-in capsule mode are refused by name
-(CAPSULE_NONREGULAR_REFUSED), and loads execute
-the very bytes that were checked — verified bytes
-are executed bytes — under threat model
-eri-capsule-tm-2. TESTIFY 004's authenticated
-profile declarations are carried unchanged: a
-fresh seal's sidecar declares its format
-(ola-signature-2) and its profile (v1 or legacy)
-inside the signed message itself, and judges
-verify a declared sidecar under its declared
-profile only.
-The engine seals as 2.9.7, and every chain still
+> `LICENSE-MAP.md`). The 2.9.8 distribution
+(2026-12-27) repairs the module resolver's rename
+residue (REPAIR-RESOLVER-001). Since the
+2026-12-21 rename, a module is authored and
+installed under the .eri name — the name `pkg add`
+installs and the std shelf carries — but the
+resolver still appended the pre-rename .ola name
+only, so a fetched package's module never
+resolved: prove_package step 7 (a program
+importing a fetched package, run end to end)
+failed on the shipped 2.9.6 and 2.9.7 lines. The
+resolver now tries the .eri name first and falls
+back to the pre-rename .ola name, so fetched
+packages import end to end while packages and
+libraries published before the rename keep
+working exactly as they are. prove_package is
+hardened in the same repair — its build step
+asserts the built artifacts' identity rather than
+their existence, and its step results are written
+on every exit path — and the hardened proof
+passes 11/11 on the Mac, with the legacy fallback
+demonstrated end to end on a constructed
+pre-rename package. The 2.9.7 capsule
+authentication and TESTIFY 004's authenticated
+profile declarations are carried unchanged.
+The engine seals as 2.9.8, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the

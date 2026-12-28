@@ -12,18 +12,39 @@ In a fresh temp sandbox (fresh HOME, empty working dirs) it:
   3. eri version,
   4. runs a hello Eri program,
   5. packs the sample greeter library into a local registry file,
-  6. `eri pkg add greeter@1.0.0` pinned into a fresh project and
-     runs a program importing it end to end (check + run),
-  7. re-adds (idempotent, hash re-verified),
-  8. corrupts the lockfile hash -> fetch refused by name,
-  9. asks for an unpinned version -> refused (no floating latest),
- 10. tampers the archive -> fetch refused by name, nothing unpacked.
+  6. `eri pkg add greeter@1.0.0` pinned into a fresh project,
+  7. runs a program importing the fetched package end to end
+     (check + run),
+  8. re-adds (idempotent, hash re-verified),
+  9. corrupts the lockfile hash -> fetch refused by name,
+ 10. asks for an unpinned version -> refused (no floating latest),
+ 11. tampers the archive -> fetch refused by name, nothing unpacked.
 
 Every step is asserted; the script exits non-zero on the first
 failed step and writes package/proof-results.json either way.
+
+HARDENED by REPAIR-RESOLVER-001 (2.9.8): the pre-hardening build
+step asserted only that SOME wheel and sdist existed in dist/ —
+on a host whose setuptools predates PEP 621 it silently built
+UNKNOWN-0.0.0 artifacts and recorded the build as PASS (Mac
+prove_package run, 2026-12-27, attempt 1) — and proof-results.json
+was written only on the full-success path despite the sentence
+above. The hardened proof (a) asserts the built artifacts'
+IDENTITY: the wheel and sdist in dist/ must carry exactly the
+version package/pyproject.toml declares, no foreign-version
+artifact may be present, and the wheel installed in step 2 is
+selected by its exact expected name; (b) asserts `eri version`
+reports that same declared version; (c) writes
+proof-results.json on EVERY exit path (success, step failure,
+or error) via an atexit hook, with a "complete" flag saying
+whether the proof ran to its end. The hardened proof is
+strictly stronger than the one it replaces: every assertion
+the old proof made, it makes, and the three above besides.
 """
+import atexit
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +53,36 @@ import tempfile
 PKG = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(PKG)
 RESULTS = []
+COMPLETE = [False]
 SANDBOX = tempfile.mkdtemp(prefix="eri-item4-proof-")
+
+
+def declared_version():
+    """The version this tree declares for itself — the identity
+    the build step holds the artifacts to."""
+    text = open(os.path.join(PKG, "pyproject.toml")).read()
+    m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
+    if not m:
+        raise SystemExit("prove_package: no version line in "
+                         "package/pyproject.toml")
+    return m.group(1)
+
+
+def write_results():
+    try:
+        with open(os.path.join(PKG, "proof-results.json"),
+                  "w") as f:
+            json.dump({"sandbox": SANDBOX,
+                       "complete": COMPLETE[0],
+                       "steps": RESULTS}, f, indent=2)
+    except Exception:
+        pass
+
+
+# REPAIR-RESOLVER-001: results land on every exit path, not
+# only on full success — a failed proof is exactly the one
+# whose record matters.
+atexit.register(write_results)
 
 
 def record(step, ok, detail):
@@ -58,15 +108,28 @@ def main():
     env["PIPX_BIN_DIR"] = os.path.join(SANDBOX, "bin")
     print(f"sandbox: {SANDBOX} (fresh HOME={home})")
 
-    # 1. build the artifact from the current tree
+    # 1. build the artifact from the current tree — and assert
+    # its IDENTITY (REPAIR-RESOLVER-001): the artifacts must be
+    # this tree's declared version, and no foreign artifact may
+    # share dist/ (a stale or mis-built UNKNOWN-0.0.0 must fail
+    # here by name, never ride along as a PASS).
+    ver = declared_version()
     rc, out = run([sys.executable, os.path.join(PKG, "build_dist.py")],
                   env)
     dist = os.path.join(PKG, "dist")
     wheels = [f for f in os.listdir(dist) if f.endswith(".whl")]
     sdists = [f for f in os.listdir(dist) if f.endswith(".tar.gz")]
-    record("build artifact", rc == 0 and wheels and sdists,
-           f"rc={rc}; dist has {wheels + sdists}")
-    wheel = os.path.join(dist, sorted(wheels)[-1])
+    want_wheel = f"eri_lang-{ver}-py3-none-any.whl"
+    want_sdists = {f"eri_lang-{ver}.tar.gz", f"eri-lang-{ver}.tar.gz"}
+    foreign = [f for f in wheels if f != want_wheel] \
+        + [f for f in sdists if f not in want_sdists]
+    record("build artifact",
+           rc == 0 and want_wheel in wheels
+           and any(f in want_sdists for f in sdists)
+           and not foreign,
+           f"rc={rc}; declared version {ver}; dist has "
+           f"{wheels + sdists}; foreign artifacts: {foreign}")
+    wheel = os.path.join(dist, want_wheel)
 
     # 2. documented install, from scratch, single command, local file
     boot = os.path.join(SANDBOX, "bootstrap")
@@ -85,7 +148,7 @@ def main():
 
     # 3. eri version
     rc, out = run([eri, "version"], env)
-    record("eri version", rc == 0 and "eri 2.9" in out,
+    record("eri version", rc == 0 and f"eri {ver} " in out,
            out.strip())
 
     # 4. hello
@@ -175,8 +238,8 @@ def main():
            and not os.path.exists(os.path.join(proj4, "greeter")),
            f"rc={rc}; out={out.strip()!r}")
 
-    with open(os.path.join(PKG, "proof-results.json"), "w") as f:
-        json.dump({"sandbox": SANDBOX, "steps": RESULTS}, f, indent=2)
+    COMPLETE[0] = True
+    write_results()
     print(f"\nPROOF COMPLETE: {len(RESULTS)}/{len(RESULTS)} steps "
           f"passed. Results in package/proof-results.json")
     if not keep:

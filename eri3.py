@@ -567,13 +567,14 @@ def unparse(node):
 # Libraries (v1.8): a program grows by importing modules —
 #
 #     import "std/text"        # the standard library
-#     import "helpers/util"    # a local file, util.ola, beside the program
+#     import "helpers/util"    # a local file, util.eri, beside the program
 #
 # and then names what it borrowed with the module's name:
 # text.shout("hi"). One import form, module-qualified access — the
 # grammar stays small enough for an AI author to hold whole.
 #
-# A module is an .ola file holding ONLY definitions (fn / shape /
+# A module is an .eri file (pre-rename libraries: .ola) holding ONLY
+# definitions (fn / shape /
 # let / example) and its own imports — never a main program, never
 # grants (the importing program grants; a library asks for nothing).
 # Its definitions are renamed into the importer's namespace
@@ -1681,13 +1682,30 @@ def _resolve_module_path(spec, base_dir):
                 f"the refusal is disclosed in the receipt's "
                 f"terms (REPAIR-INVENTORY-003, coverage "
                 f"path 9)")
-        p = os.path.join(STDLIB_DIR, spec[4:] + ".ola")
+        stem = os.path.join(STDLIB_DIR, spec[4:])
     else:
-        p = os.path.join(base_dir, spec + ".ola")
-    p = os.path.normpath(p)
-    if not os.path.exists(p):
+        stem = os.path.join(base_dir, spec)
+    # REPAIR-RESOLVER-001: since the 2026-12-21 rename a module
+    # is authored and installed under the .eri name — that is
+    # the name `pkg add` installs (the lockfile records
+    # greeter.eri, never greeter.ola) and the name the std
+    # shelf is staged under. The pre-repair resolver appended
+    # .ola only, so a fetched package's module never resolved
+    # (prove_package step 7 failed on the whole shipped 2.9.x
+    # line). Resolve .eri FIRST; fall back to the pre-rename
+    # .ola name so packages and libraries published before the
+    # rename keep working — the fallback preserves old
+    # artifacts as they are, it does not rename them.
+    p = None
+    for ext in (".eri", ".ola"):
+        cand = os.path.normpath(stem + ext)
+        if os.path.exists(cand):
+            p = cand
+            break
+    if p is None:
         raise OlaError(f"IMPORT FAILED: no module at '{spec}' "
-                       f"(looked for {p})")
+                       f"(looked for {stem}.eri and "
+                       f"{stem}.ola)")
     if RUNTIME.get("capsule") is not None:
         p = _capsule_translate(p)
     return p
@@ -2352,7 +2370,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.7"
+ERI_VERSION = "2.9.8"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",

@@ -50,7 +50,16 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > re-perform the authentication, non-regular files
 > in capsule mode are refused by name, and loads
 > execute the very bytes that were checked; the
-> engine seals as 2.9.7). It is **ahead of the published `eri-lang` 2.8.2
+> engine seals as 2.9.7 — 2.9.8 repairs the module
+> resolver's rename residue: a module resolves
+> under its .eri name first — the name the package
+> installer installs — with the pre-rename .ola
+> name as a legacy fallback, so a fetched package
+> imports end to end while pre-rename packages
+> keep working, and prove_package is hardened
+> (its build step asserts the built artifacts'
+> identity, and its step results are written on
+> every exit path); the engine seals as 2.9.8). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its
