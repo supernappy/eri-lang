@@ -1,5 +1,37 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.6 — 2026-12-27.** Gives a receipt's
+signature an authenticated profile declaration
+(TESTIFY 004). Eri's signature stage judged every
+sidecar by inference — v1 profile tried, then legacy —
+because the sealed sidecar carried no profile field at
+all: the rules a judge applied were nowhere
+authenticated (the TESTIFY 003 format finding). A
+fresh seal's sidecar now declares its format
+(`ola-signature-2`) and its profile (`v1` or
+`legacy`) inside the signed message itself —
+`"receipt-chain-v2:" + <format> + ":" + <profile> +
+":" + <head>` — so the declaration is exactly as
+tamper-evident as the signature it describes. Judges
+verify a declared sidecar under its declared profile
+only: a declaration that disagrees with the signature
+refuses as `signature_profile_mismatch`, an unknown
+profile as `signature_profile_unknown`, an unknown
+format as `signature_format_unknown` — each by name,
+before any signature trial — and a stripped sidecar
+fails as broken, never as a compatibility acceptance.
+A declaration-less historical sidecar is judged by
+inference under a compatibility policy every such
+verdict names, and the consumer's acts are explicit:
+pin a profile (`--require-profile`), require
+declarations (`--require-declared`), or decline
+compatibility outright (`compatibility_declined`).
+Backward compatibility preserves old evidence without
+making it appear stronger than it is. The
+distribution is 2.9.6 and the engine seals as 2.9.6.
+
+---
+
 **Eri 2.9.5 — 2026-12-27.** Adds the opt-in execution
 capsule (REPAIR-INVENTORY-003). A checked run's
 inventory gate proves which bytes were verified; it

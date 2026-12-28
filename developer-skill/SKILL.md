@@ -31,7 +31,16 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > the gate-verified trees, with writes into the
 > capsule refused by name and the receipt's bindings
 > committing to the capsule's identity; the engine
-> seals as 2.9.5). It is **ahead of the published `eri-lang` 2.8.2
+> seals as 2.9.5 — 2.9.6 gives a receipt's signature
+> an authenticated profile declaration: a fresh seal's
+> sidecar declares its format (ola-signature-2) and
+> its profile inside the signed message itself, judges
+> verify a declared sidecar under its declared profile
+> only and refuse unknown declarations by name, and a
+> declaration-less historical sidecar is judged by
+> inference under a compatibility policy the verdict
+> names, which the consumer can pin against or decline
+> outright; the engine seals as 2.9.6). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

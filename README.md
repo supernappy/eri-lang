@@ -10,21 +10,22 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.5 distribution
-> (2026-12-27) adds the opt-in execution capsule
-> (REPAIR-INVENTORY-003): `eri run --capsule` serves
-> every code load of a checked run, at every epoch,
-> from a verified materialization of the gate-verified
-> trees — the capsule, content-addressed by the
-> lockfile's inventory digest — with writes into the
-> capsule refused by name (CAPSULE_WRITE_REFUSED),
-> call-time loads digest-checked at load time, and the
-> whole capsule re-verified before the receipt seals.
-> The receipt's bindings commit to the capsule's
-> identity — the inventory digest it recomputes to —
-> under threat model eri-capsule-tm-1. The engine
-> seals as 2.9.5, and every chain still verifies and
-> replays on its own record.
+> `LICENSE-MAP.md`). The 2.9.6 distribution
+> (2026-12-27) gives a receipt's signature an
+> authenticated profile declaration (TESTIFY 004): a
+> fresh seal's sidecar declares its format
+> (ola-signature-2) and its profile (v1 or legacy)
+> inside the signed message itself, so the signature
+> rules a judge applies are the rules that were
+> authenticated. Judges verify a declared sidecar
+> under its declared profile only, refuse unknown
+> formats and profiles by name before any signature
+> trial, and judge a declaration-less historical
+> sidecar by inference under a compatibility policy
+> every such verdict names — a policy the consumer can
+> pin against, or decline outright, by explicit act.
+> The engine seals as 2.9.6, and every chain still
+> verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the
 rename matters everywhere: **testimony is never rewritten.**

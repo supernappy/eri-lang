@@ -34,6 +34,8 @@ and are pre-policy verdicts, readable as what they were.
 Usage:
   verify_receipts.py CHAIN.json [--sig SIDECAR.json]
                      [--require-signer]
+                     [--require-profile {v1,legacy}]
+                     [--require-declared]
                      [--emit-declaration DECL.json]
                      [--tree DIR]
   verify_receipts.py CHAIN.json --declaration DECL.json
@@ -411,8 +413,17 @@ def inventory_component(authority, tree):
     return {"grade": worst, "tree": tree, "packages": pkgs}
 
 
+SIGNATURE_FORMAT = "ola-signature-2"
+SIGNATURE_PROFILES = ("v1", "legacy")
+
+
 def judge(chain_path, sig_path=None, require_signer=False,
-          tree=None):
+          tree=None, require_profile=None, require_declared=False):
+    if require_profile is not None \
+            and require_profile not in SIGNATURE_PROFILES:
+        raise ValueError(
+            f"unknown required profile {require_profile!r} "
+            f"(registry: {', '.join(SIGNATURE_PROFILES)})")
     verdict = {"chain": chain_path,
                "verification_policy": VERIFICATION_POLICY}
     try:
@@ -503,7 +514,10 @@ def judge(chain_path, sig_path=None, require_signer=False,
                            error="signer_required_but_absent")
             return 1, verdict
         verdict.update(verdict="VALID", signed_by=None,
-                       signature_profile=None)
+                       signature_profile=None,
+                       signature_format=None,
+                       signature_declaration=None,
+                       signature_profile_naming=None)
         comp = inventory_component(authority, tree)
         if comp is not None:
             verdict["inventory"] = comp
@@ -525,22 +539,127 @@ def judge(chain_path, sig_path=None, require_signer=False,
     if degen is not None:
         verdict.update(verdict="BROKEN", error=degen)
         return 1, verdict
-    profile = None
-    if ed25519_verify(sig, ("receipt-chain-v1:" + head).encode(), pk):
-        profile = "v1"
-    elif ed25519_verify(sig, head.encode(), pk):
-        profile = "legacy"
-    if profile is None:
-        verdict.update(verdict="BROKEN", error="signature_invalid")
-        return 1, verdict
     fp = hashlib.sha256(pk).hexdigest()[:16]
     ns = None
     if authority and isinstance(authority.get("producer"), dict):
         ns = authority["producer"].get("namespace")
     shown = fp if not ns else (ns + fp if ns.endswith(":")
                                else f"{ns}:{fp}")
-    verdict.update(verdict="VALID", signed_by=shown,
-                   signature_profile=profile)
+
+    # ---- signature profile declaration (TESTIFY 004) ----
+    # Shape B: a new-format sidecar declares its format and
+    # profile, and both are inside the signed message
+    # ("receipt-chain-v2:" + format + ":" + profile + ":" +
+    # head). The judge verifies under the DECLARED profile
+    # or refuses by name — never by silent inference. A
+    # declaration-less sidecar in the historical form is
+    # judged by inference under the compatibility policy,
+    # and the verdict names that it was.
+    fmt = side.get("format")
+    prof = side.get("profile")
+
+    def sig_fields(profile=None, sformat=None, decl=None,
+                   naming=None):
+        return {"signed_by": shown,
+                "signature_profile": profile,
+                "signature_format": sformat,
+                "signature_declaration": decl,
+                "signature_profile_naming": naming}
+
+    if fmt is not None and not isinstance(fmt, str):
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             "format_not_a_string",
+                       **sig_fields(prof if isinstance(prof, str)
+                                    else None))
+        return 1, verdict
+    if prof is not None and not isinstance(prof, str):
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             "profile_not_a_string",
+                       **sig_fields())
+        return 1, verdict
+    if fmt is not None and fmt != SIGNATURE_FORMAT:
+        verdict.update(verdict="REFUSED",
+                       error=f"signature_format_unknown: {fmt}",
+                       **sig_fields(prof, fmt, "declared"))
+        return 1, verdict
+    if (fmt is None) != (prof is None):
+        detail = ("profile_without_format" if fmt is None
+                  else "format_without_profile")
+        verdict.update(verdict="MALFORMED",
+                       error="signature_declaration_malformed: "
+                             + detail,
+                       **sig_fields(prof, fmt,
+                                    "declared" if fmt is not None
+                                    else None))
+        return 1, verdict
+    if fmt is not None:
+        # declared material: no inference, ever
+        naming = f"{prof} [declared: {SIGNATURE_FORMAT}]"
+        fields = sig_fields(prof, fmt, "declared", naming)
+        if prof not in SIGNATURE_PROFILES:
+            verdict.update(verdict="REFUSED",
+                           error="signature_profile_unknown: "
+                                 + prof,
+                           **fields)
+            return 1, verdict
+        msg = (f"receipt-chain-v2:{fmt}:{prof}:{head}").encode()
+        if not ed25519_verify(sig, msg, pk):
+            verdict.update(verdict="BROKEN",
+                           error="signature_profile_mismatch: "
+                                 + prof,
+                           **fields)
+            return 1, verdict
+        if require_profile is not None \
+                and prof != require_profile:
+            verdict.update(
+                verdict="REFUSED",
+                error="signature_profile_pin_mismatch: "
+                      f"required {require_profile}; "
+                      f"declared {prof}",
+                **fields)
+            return 1, verdict
+        verdict.update(verdict="VALID", **fields)
+        comp = inventory_component(authority, tree)
+        if comp is not None:
+            verdict["inventory"] = comp
+        return 0, verdict
+    # historical form: the compatibility policy
+    if require_declared:
+        verdict.update(verdict="REFUSED",
+                       error="compatibility_declined",
+                       **sig_fields(None, "historical",
+                                    "inferred"))
+        return 1, verdict
+    profile = None
+    if ed25519_verify(sig, ("receipt-chain-v1:" + head).encode(), pk):
+        profile = "v1"
+    elif ed25519_verify(sig, head.encode(), pk):
+        profile = "legacy"
+    if profile is None:
+        # FREEZE §3.4 enumerates this outcome's fields
+        # exactly: the pre-004 judge set signed_by and
+        # signature_profile only on a holding signature, so
+        # this refusal carries neither — the only additions
+        # to the historical record are the three enumerated
+        # declaration fields.
+        verdict.update(verdict="BROKEN", error="signature_invalid",
+                       signature_format="historical",
+                       signature_declaration="inferred",
+                       signature_profile_naming=None)
+        return 1, verdict
+    naming = f"{profile} [inferred: compatibility policy]"
+    fields = sig_fields(profile, "historical", "inferred", naming)
+    if require_profile is not None:
+        verdict.update(
+            verdict="REFUSED",
+            error="signature_profile_pin_unsatisfied: "
+                  f"required {require_profile}; "
+                  "no authenticated declaration",
+            **fields)
+        return 1, verdict
+    verdict.update(verdict="VALID", **fields)
     comp = inventory_component(authority, tree)
     if comp is not None:
         verdict["inventory"] = comp
@@ -556,6 +675,7 @@ def main():
     sig_path, require = None, False
     emit_declaration, declaration_path = None, None
     tree = None
+    require_profile, require_declared = None, False
     i = 1
     while i < len(args):
         if args[i] == "--sig":
@@ -563,6 +683,18 @@ def main():
             i += 2
         elif args[i] == "--require-signer":
             require = True
+            i += 1
+        elif args[i] == "--require-profile":
+            if i + 1 >= len(args) \
+                    or args[i + 1] not in SIGNATURE_PROFILES:
+                print("unknown profile for --require-profile "
+                      f"(registry: {', '.join(SIGNATURE_PROFILES)})",
+                      file=sys.stderr)
+                return 2
+            require_profile = args[i + 1]
+            i += 2
+        elif args[i] == "--require-declared":
+            require_declared = True
             i += 1
         elif args[i] == "--tree":
             tree = args[i + 1]
@@ -600,7 +732,8 @@ def main():
         return 0 if result.get("judge_verdict") == \
             "DECLARED_MATCHES_DETECTED" else 1
     rc, verdict = judge(chain_path, sig_path, require,
-                        tree=tree)
+                        tree=tree, require_profile=require_profile,
+                        require_declared=require_declared)
     if emit_declaration is not None:
         # Additive only: the chain verdict and exit code stand
         # whatever happens here. vbd_eri is imported lazily,

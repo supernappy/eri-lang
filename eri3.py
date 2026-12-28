@@ -1746,7 +1746,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.5"
+ERI_VERSION = "2.9.6"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -2223,6 +2223,106 @@ def _atomic_write(path, text):
         pass
 
 
+SIGNATURE_FORMAT = "ola-signature-2"
+SIGNATURE_PROFILES = ("v1", "legacy")
+
+
+def _signature_judgment(side, head, pk, sig,
+                        require_profile=None,
+                        require_declared=False):
+    """Judge a non-segmented sidecar's signature under
+    TESTIFY 004's declaration semantics (Shape B). Returns a
+    dict: outcome (valid / invalid / mismatch / unknown /
+    malformed / policy / pin / degenerate), the raw profile
+    where one is established, the exact fault token where
+    the outcome is a refusal, and the verdict-line suffix
+    the naming serializations fix (FREEZE §3). The
+    segmented form is judged elsewhere and is untouched:
+    its signature lives inside the manifest it signs."""
+    degen = eriid.degenerate_signature(sig, pk)
+    if degen is not None:
+        return {"outcome": "degenerate", "error": degen,
+                "profile": None, "suffix": None}
+    fmt = side.get("format")
+    prof = side.get("profile")
+    if fmt is not None and not isinstance(fmt, str):
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         "format_not_a_string",
+                "profile": None, "suffix": None}
+    if prof is not None and not isinstance(prof, str):
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         "profile_not_a_string",
+                "profile": None, "suffix": None}
+    if fmt is not None and fmt != SIGNATURE_FORMAT:
+        return {"outcome": "unknown",
+                "error": f"signature_format_unknown: {fmt}",
+                "profile": prof, "suffix": None}
+    if (fmt is None) != (prof is None):
+        detail = ("profile_without_format" if fmt is None
+                  else "format_without_profile")
+        return {"outcome": "malformed",
+                "error": "signature_declaration_malformed: "
+                         + detail,
+                "profile": prof, "suffix": None}
+    if fmt is not None:
+        suffix = (f" [profile: {prof}; declared: "
+                  f"{SIGNATURE_FORMAT}]")
+        if prof not in SIGNATURE_PROFILES:
+            return {"outcome": "unknown",
+                    "error": "signature_profile_unknown: "
+                             + prof,
+                    "profile": prof, "suffix": suffix}
+        msg = (f"receipt-chain-v2:{fmt}:{prof}:{head}"
+               ).encode()
+        if not eriid.checkvalid(sig, msg, pk):
+            return {"outcome": "mismatch",
+                    "error": "signature_profile_mismatch: "
+                             + prof,
+                    "profile": prof, "suffix": suffix}
+        if require_profile is not None \
+                and prof != require_profile:
+            return {"outcome": "pin",
+                    "error": "signature_profile_pin_mismatch: "
+                             f"required {require_profile}; "
+                             f"declared {prof}",
+                    "profile": prof, "suffix": suffix}
+        return {"outcome": "valid", "error": None,
+                "profile": prof, "suffix": suffix,
+                "declaration": "declared"}
+    # historical form: the compatibility policy
+    if require_declared:
+        return {"outcome": "policy",
+                "error": "compatibility_declined",
+                "profile": None,
+                "suffix": " [profile: none; policy: "
+                          "compatibility_declined]"}
+    profile = None
+    if eriid.checkvalid(
+            sig, ("receipt-chain-v1:" + head).encode(), pk):
+        profile = "v1"
+    elif eriid.checkvalid(sig, head.encode(), pk):
+        profile = "legacy"
+    if profile is None:
+        return {"outcome": "invalid",
+                "error": "signature_invalid",
+                "profile": None,
+                "suffix": " [profile: none; inferred: "
+                          "compatibility policy]"}
+    suffix = (f" [profile: {profile}; inferred: "
+              f"compatibility policy]")
+    if require_profile is not None:
+        return {"outcome": "pin",
+                "error": "signature_profile_pin_unsatisfied: "
+                         f"required {require_profile}; "
+                         "no authenticated declaration",
+                "profile": profile, "suffix": suffix}
+    return {"outcome": "valid", "error": None,
+            "profile": profile, "suffix": suffix,
+            "declaration": "inferred"}
+
+
 def _dump_receipts(out, receipt_list):
     """Write a receipts file and its signature sidecar, in
     exactly the form main() writes at the end of a run — the
@@ -2261,11 +2361,22 @@ def _dump_receipts(out, receipt_list):
         return
     _atomic_write(out, json.dumps(receipt_list, indent=1))
     sk, pk = eriid.load_identity()
-    sig = eriid.sign(RUNTIME["chain"].encode(), sk, pk)
+    # TESTIFY 004 (Shape B): a fresh seal is new-format
+    # material — the sidecar declares its format and
+    # profile, and both are inside the signed message. The
+    # declared profile is the run's signing profile
+    # (--signature-profile; default legacy, the profile
+    # this toolchain's runs have historically signed
+    # under).
+    _prof = RUNTIME.get("signature_profile") or "legacy"
+    _msg = (f"receipt-chain-v2:{SIGNATURE_FORMAT}:{_prof}:"
+            f"{RUNTIME['chain']}").encode()
+    sig = eriid.sign(_msg, sk, pk)
     sig_out = out.replace(".receipts.json", ".receipts.sig.json")
     _atomic_write(sig_out, json.dumps(
         {"pubkey": pk.hex(), "head": RUNTIME["chain"],
-         "signature": sig.hex()}, indent=1))
+         "signature": sig.hex(), "format": SIGNATURE_FORMAT,
+         "profile": _prof}, indent=1))
 
 
 # ------------------------------------------------- the Rollback stone
@@ -3149,7 +3260,8 @@ def _verify_segmented(path, manifest):
     return 0
 
 
-def verify_receipts(path):
+def verify_receipts(path, require_profile=None,
+                    require_declared=False):
     try:
         with open(path) as f:
             data = json.load(f)
@@ -3224,12 +3336,31 @@ def verify_receipts(path):
         except (ValueError, KeyError, TypeError):
             print("⚠ SIGNATURE RECORD MALFORMED — authorship unproven")
             return 1
-        if side.get("head") == prev and \
-                eriid.checkvalid(sig, prev.encode(), pk):
-            print(f"✍ signed by {eriid.fingerprint(pk)} — this "
-                  f"testimony has an author, and the signature holds")
-        else:
+        if side.get("head") != prev:
             print(_sig_refusal_line(sig, pk))
+            return 1
+        _sj = _signature_judgment(
+            side, prev, pk, sig,
+            require_profile=require_profile,
+            require_declared=require_declared)
+        if _sj["outcome"] == "valid":
+            print(f"✍ signed by {eriid.fingerprint(pk)} — this "
+                  f"testimony has an author, and the signature "
+                  f"holds{_sj['suffix'] or ''}")
+        elif _sj["outcome"] == "degenerate":
+            print(_sig_refusal_line(sig, pk))
+            return 1
+        elif _sj["outcome"] in ("unknown", "policy", "pin"):
+            print(f"⚠ SIGNATURE REFUSED — {_sj['error']}"
+                  f"{_sj['suffix'] or ''}")
+            return 1
+        elif _sj["outcome"] == "malformed":
+            print(f"⚠ SIGNATURE RECORD MALFORMED — "
+                  f"{_sj['error']}")
+            return 1
+        else:
+            print(f"⚠ SIGNATURE INVALID — {_sj['error']}"
+                  f"{_sj['suffix'] or ''}")
             return 1
     else:
         print("  (unsigned testimony — no author on record)")
@@ -14737,7 +14868,8 @@ def run_source(src, mode="run", base_dir="."):
               f"across {RUNTIME['examples']} examples")
     return RUNTIME["receipts"]
 
-def cmd_replay(path, receipts_path):
+def cmd_replay(path, receipts_path, require_profile=None,
+               require_declared=False):
     """Re-execute a program from its receipts alone. Powers answer
     from the recorded testimony — nothing touches the world twice —
     and the replay only proves if the new chain is byte-identical."""
@@ -14750,10 +14882,18 @@ def cmd_replay(path, receipts_path):
     # text, byte for byte. Verdicts that refuse a chain
     # before the signature stage name no profile: none has
     # been established.
-    _profile = {"name": None}
+    # TESTIFY 004: a declared sidecar is judged under its
+    # DECLARED profile only (Shape B), and the suffix is the
+    # freeze's declared naming; a historical sidecar is
+    # judged by inference under the compatibility policy
+    # and carries the compatibility naming instead. The
+    # segmented form keeps its own naming.
+    _profile = {"name": None, "suffix": None}
 
     def _emit(line):
-        if _profile["name"] is not None:
+        if _profile["suffix"] is not None:
+            line = f"{line}{_profile['suffix']}"
+        elif _profile["name"] is not None:
             line = f"{line} [profile: {_profile['name']}]"
         print(line)
 
@@ -14860,29 +15000,44 @@ def cmd_replay(path, receipts_path):
                   "does not hold; its authorship is forged or the "
                   "record was swapped")
             return 1
-        # Degenerate material is refused BY NAME before either
-        # profile is tried (the eri-strict-1 posture, as in
-        # the standalone verifier): the plain equation accepts
-        # such sidecars for messages nobody signed.
-        degen = eriid.degenerate_signature(sig, pk)
-        if degen is not None:
+        # Degenerate material is refused BY NAME before any
+        # profile handling (the eri-strict-1 posture, as in
+        # the standalone verifier): the plain equation
+        # accepts such sidecars for messages nobody signed.
+        # Profile handling (TESTIFY 004): a declared sidecar
+        # is verified under its DECLARED profile only —
+        # never by inference; a historical sidecar is
+        # verified by inference under the compatibility
+        # policy, and the verdict suffix names which act
+        # judged it (FREEZE §3).
+        _sj = _signature_judgment(
+            side, prev, pk, sig,
+            require_profile=require_profile,
+            require_declared=require_declared)
+        if _sj["outcome"] == "degenerate":
             print("⟲ REPLAY REFUSED — the testimony's signature "
-                  f"is degenerate ({degen}); degenerate "
+                  f"is degenerate ({_sj['error']}); degenerate "
                   "signature material is refused by name under "
                   "the eri-strict-1 posture")
             return 1
-        # Profile dispatch: a sidecar is verified under the
-        # profile its signature was made under — v1's domain
-        # first, then the legacy bare head, exactly as the
-        # standalone verifier tries them. Each profile is
-        # judged on its own terms; a signature that holds
-        # under neither is refused with the standing words.
-        if eriid.checkvalid(
-                sig, ("receipt-chain-v1:" + prev).encode(), pk):
-            _profile["name"] = "v1"
-        elif eriid.checkvalid(sig, prev.encode(), pk):
-            _profile["name"] = "legacy"
+        if _sj["outcome"] == "valid":
+            _profile["name"] = _sj["profile"]
+            _profile["suffix"] = _sj["suffix"]
+        elif _sj["outcome"] == "mismatch":
+            _profile["suffix"] = _sj["suffix"]
+            _emit("⟲ REPLAY REFUSED — the testimony's signature "
+                  "does not hold under its declared profile "
+                  f"({_sj['error']}); its authorship is forged "
+                  "or the record was swapped")
+            return 1
+        elif _sj["outcome"] in ("unknown", "malformed",
+                                "policy", "pin"):
+            _profile["suffix"] = _sj["suffix"]
+            _emit(f"⟲ REPLAY REFUSED — {_sj['error']}; "
+                  "nothing was re-executed")
+            return 1
         else:
+            _profile["suffix"] = _sj["suffix"]
             _emit("⟲ REPLAY REFUSED — the testimony's signature "
                   "does not hold; its authorship is forged or the "
                   "record was swapped")
@@ -15066,6 +15221,28 @@ def cmd_replay(path, receipts_path):
     _scope_line()
     return 0
 
+def _consumer_pin_flags(tokens):
+    """TESTIFY 004: extract the consumer's explicit pin
+    controls from a token list — --require-profile
+    {v1,legacy} and --require-declared. Returns
+    (require_profile, require_declared); require_profile is
+    "BAD" when the flag is present without a registry
+    value. Pinning is the consumer's explicit act, never a
+    default."""
+    rp, rd = None, False
+    toks = list(tokens)
+    if "--require-declared" in toks:
+        rd = True
+        toks = [t for t in toks if t != "--require-declared"]
+    if "--require-profile" in toks:
+        i = toks.index("--require-profile")
+        if i + 1 >= len(toks) \
+                or toks[i + 1] not in SIGNATURE_PROFILES:
+            return "BAD", rd
+        rp = toks[i + 1]
+    return rp, rd
+
+
 def main():
     args = sys.argv[1:]
     # Host bridge registration (SPEC §14): the manifest and the
@@ -15116,21 +15293,47 @@ def main():
             args = args[1:]
     if args and args[0] == "verify":
         if len(args) < 2:
-            print("usage: eri3.py verify <receipts.json>")
+            print("usage: eri3.py verify <receipts.json> "
+                  "[--require-profile {v1,legacy}] "
+                  "[--require-declared]")
             return 1
-        return verify_receipts(args[1])
+        _rp, _rd = _consumer_pin_flags(args[2:])
+        if _rp == "BAD":
+            print("usage: --require-profile takes one of "
+                  f"{', '.join(SIGNATURE_PROFILES)}",
+                  file=sys.stderr)
+            return 1
+        return verify_receipts(args[1], require_profile=_rp,
+                               require_declared=_rd)
     if args and args[0] == "replay":
         if len(args) < 3:
             print("usage: eri3.py replay <program.ola> "
-                  "<receipts.json> [-- <program args>]")
+                  "<receipts.json> [--require-profile "
+                  "{v1,legacy}] [--require-declared] "
+                  "[-- <program args>]")
             return 1
         # a program that read program_args() (G8) replays only
         # under the same invocation: the args after -- are the
-        # original run's, re-supplied by the replayer
+        # original run's, re-supplied by the replayer. The
+        # consumer's pin flags (TESTIFY 004) ride BEFORE any
+        # '--' separator, never inside the program's args.
+        _rest = args[3:]
+        if "--" in _rest:
+            _sep = _rest.index("--")
+            _flagpart, _progargs = _rest[:_sep], _rest[_sep + 1:]
+        else:
+            _flagpart, _progargs = _rest, []
+        _rp, _rd = _consumer_pin_flags(_flagpart)
+        if _rp == "BAD":
+            print("usage: --require-profile takes one of "
+                  f"{', '.join(SIGNATURE_PROFILES)}",
+                  file=sys.stderr)
+            return 1
         RUNTIME["program_name"] = args[1]
-        RUNTIME["program_args"] = args[4:] if len(args) > 4 \
-            and args[3] == "--" else []
-        return cmd_replay(args[1], args[2])
+        RUNTIME["program_args"] = _progargs
+        return cmd_replay(args[1], args[2],
+                          require_profile=_rp,
+                          require_declared=_rd)
     mode = "run"
     if args and args[0] == "check":
         mode = "check"
@@ -15141,6 +15344,21 @@ def main():
     args = [a for a in args if a != "--checked"]
     want_capsule = "--capsule" in args
     args = [a for a in args if a != "--capsule"]
+    # TESTIFY 004: the sealing run's declared signature
+    # profile — the signer's choice, recorded inside the
+    # signed message. Default legacy (this toolchain's
+    # historical signing profile), selected when the flag
+    # is absent.
+    if "--signature-profile" in args:
+        _spi = args.index("--signature-profile")
+        if _spi + 1 >= len(args) \
+                or args[_spi + 1] not in SIGNATURE_PROFILES:
+            print("usage: --signature-profile takes one of "
+                  f"{', '.join(SIGNATURE_PROFILES)}",
+                  file=sys.stderr)
+            return 1
+        RUNTIME["signature_profile"] = args[_spi + 1]
+        args = args[:_spi] + args[_spi + 2:]
     if want_capsule:
         # REPAIR-INVENTORY-003: capsule mode is a checked run,
         # rooted — the gate runs first, the capsule second,
