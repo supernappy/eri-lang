@@ -635,14 +635,407 @@ def _module_alias(spec):
 # RUNTIME["capsule"] is set, so non-capsule runs are
 # untouched; the checker subprocess learns the mode from
 # ERI_CAPSULE_MODE, and only for the std/ posture.
+#
+# REPAIR-INVENTORY-004 (2.9.7) — authenticated capsule
+# identity, under eri-capsule-tm-2. The supplement to 003
+# established the boundary the capsule could not cross:
+# the materialization manifest is anchored by nothing
+# outside the capsule, so a consistent rewrite of live
+# tree, capsule, and manifest together is indistinguishable
+# from a genuinely authored history in the sealed record.
+# This repair anchors the manifest: its identity (a single
+# digest of the complete manifest map) is authenticated
+# against a commitment held outside the run's writable
+# boundary (a signature by a separately held key, or an
+# anchor in a witnessed STRATA store), the identity and
+# the commitment are sealed into the receipt's capsule
+# terms, non-regular files are refused by name in capsule
+# mode, and the load paths are single-read — the bytes
+# digest-checked are the bytes executed, on the tree path,
+# the call-time paths, and the bindings-time re-reads.
+# The commitment holder is a named component of tm-2 with
+# a named custody position; the claims a run may make name
+# the custody class its commitment was demonstrated under.
 
-CAPSULE_THREAT_MODEL = "eri-capsule-tm-1"
+CAPSULE_THREAT_MODEL = "eri-capsule-tm-2"
 CAPSULE_REFUSAL_CLASSES = (
     "CAPSULE_DIGEST_DISAGREES", "CAPSULE_LINK_ESCAPES",
     "CAPSULE_LOAD_DIGEST_DISAGREES", "CAPSULE_LOAD_OUTSIDE",
     "CAPSULE_LOAD_REFUSED", "CAPSULE_NO_LOCKFILE",
     "CAPSULE_HOST_TABLE_REFUSED", "CAPSULE_STD_REFUSED",
-    "CAPSULE_VM_REFUSED", "CAPSULE_WRITE_REFUSED")
+    "CAPSULE_VM_REFUSED", "CAPSULE_WRITE_REFUSED",
+    "CAPSULE_COMMITMENT_DISAGREES",
+    "CAPSULE_COMMITMENT_MISSING",
+    "CAPSULE_COMMITMENT_UNAVAILABLE",
+    "CAPSULE_NONREGULAR_REFUSED")
+
+
+# ------------------------------------------------- 004: anchor
+# Authenticated capsule identity (REPAIR-INVENTORY-004).
+# The helpers below implement the freeze's mechanism
+# contract: the manifest identity (§3.1), the commitment
+# seam (§3.2/§3.3/§3.7), and the non-regular disposition
+# (§3.5). They are inert unless a capsule run configures an
+# anchor (ERI_CAPSULE_ANCHOR) or a commitment record stands
+# beside the capsule; the disposition walk runs on every
+# capsule verify, anchored or not.
+
+CAPSULE_COMMITMENT_DOMAIN = "eri-capsule-commitment-1:"
+
+
+def _capsule_type_name(mode):
+    import stat as _stat
+    for name, pred in (("fifo", _stat.S_ISFIFO),
+                       ("socket", _stat.S_ISSOCK),
+                       ("block device", _stat.S_ISBLK),
+                       ("character device", _stat.S_ISCHR),
+                       ("directory", _stat.S_ISDIR),
+                       ("symlink", _stat.S_ISLNK),
+                       ("regular file", _stat.S_ISREG)):
+        if pred(mode):
+            return name
+    return "unknown type"
+
+
+def _capsule_assert_regular_tree(root):
+    """The §5 disposition walk, over lstat only — it reads
+    nothing, so it can run before any byte of the capsule is
+    trusted. Every file the capsule holds must be a regular
+    file, or a symlink whose target stays inside the capsule
+    and is itself a regular file (a directory link inside
+    the capsule is an escape or a non-regular target: the
+    materialization dereferences directory links, so a
+    verified capsule holds none). Anything else refuses by
+    name before it can be read, served, or block a read."""
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            p = os.path.join(dirpath, name)
+            rel = os.path.relpath(p, root)
+            st = os.lstat(p)
+            if os.path.islink(p):
+                tgt = os.path.realpath(p)
+                if tgt != root and not tgt.startswith(
+                        root + os.sep):
+                    raise OlaError(
+                        f"CAPSULE_LINK_ESCAPES — the link "
+                        f"'{rel}' inside the capsule resolves "
+                        f"outside it; capsule mode refuses the "
+                        f"tree by name (REPAIR-INVENTORY-004)")
+                if not os.path.isfile(tgt):
+                    raise OlaError(
+                        f"CAPSULE_NONREGULAR_REFUSED — the "
+                        f"link '{rel}' inside the capsule "
+                        f"resolves to a "
+                        f"{_capsule_type_name(os.lstat(tgt).st_mode)}"
+                        f"; capsule mode does not serve it "
+                        f"(REPAIR-INVENTORY-004, disposition "
+                        f"table)")
+                continue
+            if name in dirnames:
+                continue
+            if not os.path.isfile(p):
+                raise OlaError(
+                    f"CAPSULE_NONREGULAR_REFUSED — "
+                    f"'{rel}' inside the capsule is a "
+                    f"{_capsule_type_name(st.st_mode)}; "
+                    f"capsule mode serves regular files "
+                    f"only and refuses this by name "
+                    f"(REPAIR-INVENTORY-004, disposition "
+                    f"table)")
+
+
+def _capsule_manifest_identity(man):
+    """The manifest identity: SHA-256 over the canonical
+    serialization of the complete manifest map (sorted
+    keys, tight separators — an injective form for this
+    map type, fixed at the 004 freeze)."""
+    canon = json.dumps(man, sort_keys=True,
+                       separators=(",", ":"))
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def _capsule_anchor_config():
+    """The commitment seam's configuration, from the
+    environment (§3.7 of the freeze). Returns None when no
+    anchor is configured (unanchored capsule mode), else a
+    dict naming the form and its machinery. A form named
+    without its machinery is a misconfiguration the run
+    refuses by name, never a silent fall-back to
+    unanchored."""
+    form = os.environ.get("ERI_CAPSULE_ANCHOR")
+    if not form:
+        return None
+    if form not in ("signature", "strata", "pin"):
+        raise OlaError(
+            f"CAPSULE_COMMITMENT_UNAVAILABLE — "
+            f"ERI_CAPSULE_ANCHOR names '{form}', which is "
+            f"not a commitment form this toolchain knows "
+            f"(signature | strata | pin); the run is "
+            f"refused rather than proceed unanchored "
+            f"(REPAIR-INVENTORY-004)")
+    cfg = {"form": form,
+           "commit_cmd": os.environ.get(
+               "ERI_CAPSULE_COMMIT_CMD"),
+           "verify_cmd": os.environ.get(
+               "ERI_CAPSULE_VERIFY_CMD"),
+           "pubkey_path": os.environ.get(
+               "ERI_CAPSULE_COMMIT_PUBKEY")}
+    if form == "signature" and not cfg["pubkey_path"]:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — the "
+            "signature commitment form needs the pinned "
+            "commitment public key (ERI_CAPSULE_COMMIT_PUBKEY)"
+            "; without the pin there is nothing to "
+            "authenticate against, and the run is refused "
+            "rather than proceed unanchored "
+            "(REPAIR-INVENTORY-004)")
+    if form == "strata" and not cfg["verify_cmd"]:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — the strata "
+            "commitment form needs its verify command "
+            "(ERI_CAPSULE_VERIFY_CMD) to cross-check the "
+            "anchor at authentication time; the run is "
+            "refused rather than proceed unanchored "
+            "(REPAIR-INVENTORY-004)")
+    return cfg
+
+
+def _capsule_commitment_path(root):
+    """The commitment record stands beside the capsule root
+    in the store directory — never inside the capsule, whose
+    manifest is the record's subject, not its container."""
+    return root + ".commitment.json"
+
+
+def _capsule_pinned_key(cfg):
+    """The run-side trust root for the signature form: the
+    commitment public key the operator pinned out-of-band.
+    Returns (raw public key bytes, key_id)."""
+    try:
+        with open(cfg["pubkey_path"]) as f:
+            pk = bytes.fromhex(f.read().strip())
+    except (OSError, ValueError) as e:
+        raise OlaError(
+            f"CAPSULE_COMMITMENT_UNAVAILABLE — the pinned "
+            f"commitment public key at "
+            f"{cfg['pubkey_path']} cannot be read ({e}); "
+            f"the run is refused (REPAIR-INVENTORY-004)")
+    if len(pk) != 32:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — the pinned "
+            "commitment public key is not a 32-byte Ed25519 "
+            "key; the run is refused (REPAIR-INVENTORY-004)")
+    return pk, hashlib.sha256(pk).hexdigest()
+
+
+def _capsule_check_commitment_record(rec, identity, cfg,
+                                       rec_path):
+    """Validate a commitment record against the manifest
+    identity as it stands and the pinned trust root. Any
+    defect refuses CAPSULE_COMMITMENT_DISAGREES: the record
+    as presented does not authenticate this manifest.
+    Returns the commitment terms the receipt will carry.
+    `rec_path` is where the record stands on disk (the
+    strata verify command cross-checks the record at that
+    path against the anchor and its witness)."""
+    if not isinstance(rec, dict):
+        raise OlaError(
+            "CAPSULE_COMMITMENT_DISAGREES — the commitment "
+            "record is not a commitment object; it does not "
+            "authenticate this capsule "
+            "(REPAIR-INVENTORY-004)")
+    if rec.get("manifest_identity") != identity:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_DISAGREES — the commitment "
+            f"record names manifest identity "
+            f"{rec.get('manifest_identity')}, but the "
+            f"capsule's manifest as it stands recomputes "
+            f"to {identity}; the commitment is not this "
+            f"capsule's (REPAIR-INVENTORY-004)")
+    form = cfg["form"]
+    if form == "signature":
+        pk, key_id = _capsule_pinned_key(cfg)
+        if rec.get("form") != "eri-capsule-commitment-1" \
+                or rec.get("key_id") != key_id:
+            raise OlaError(
+                "CAPSULE_COMMITMENT_DISAGREES — the "
+                "commitment record is not a signature by "
+                "the pinned commitment key (its key_id is "
+                f"{rec.get('key_id')}, the pinned key is "
+                f"{key_id}); a commitment under any other "
+                f"key is a different commitment "
+                f"(REPAIR-INVENTORY-004)")
+        try:
+            sig = bytes.fromhex(rec.get("signature") or "")
+        except ValueError:
+            sig = b""
+        deg = eriid.degenerate_signature(sig, pk) \
+            if len(sig) == 64 else "signature_malformed"
+        if deg is not None:
+            raise OlaError(
+                f"CAPSULE_COMMITMENT_DISAGREES — the "
+                f"commitment signature is degenerate "
+                f"({deg}); it authenticates nothing "
+                f"(REPAIR-INVENTORY-004)")
+        msg = (CAPSULE_COMMITMENT_DOMAIN
+               + identity).encode("utf-8")
+        if not eriid.checkvalid(sig, msg, pk):
+            raise OlaError(
+                "CAPSULE_COMMITMENT_DISAGREES — the "
+                "commitment signature does not verify over "
+                "this capsule's manifest identity under the "
+                "pinned commitment key "
+                "(REPAIR-INVENTORY-004)")
+        return {"form": "signature",
+                "key_id": rec["key_id"],
+                "signature": rec["signature"],
+                "custody": rec.get("custody"),
+                "holder": rec.get("holder")}
+    if form == "strata":
+        proof = rec.get("proof") or {}
+        if rec.get("form") != "eri-capsule-anchor-1" \
+                or not proof.get("signer") \
+                or not proof.get("head"):
+            raise OlaError(
+                "CAPSULE_COMMITMENT_DISAGREES — the "
+                "commitment record carries no anchor proof "
+                "(store signer + witnessed head) for this "
+                "capsule (REPAIR-INVENTORY-004)")
+        import subprocess as _sp
+        try:
+            proc = _sp.run(
+                cfg["verify_cmd"].split()
+                + [rec_path, identity],
+                capture_output=True, text=True, timeout=120)
+        except (OSError, _sp.SubprocessError) as e:
+            raise OlaError(
+                f"CAPSULE_COMMITMENT_UNAVAILABLE — the "
+                f"anchor verify command could not run "
+                f"({e}); the run is refused "
+                f"(REPAIR-INVENTORY-004)")
+        if proc.returncode != 0:
+            raise OlaError(
+                "CAPSULE_COMMITMENT_DISAGREES — the anchor "
+                "cross-check refuses this capsule: "
+                + (proc.stdout.strip().splitlines()
+                   or ["anchor disagreement"])[-1]
+                + " (REPAIR-INVENTORY-004)")
+        return {"form": "strata-anchor",
+                "signer": proof.get("signer"),
+                "entries": proof.get("entries"),
+                "signed_through": proof.get("signed_through"),
+                "head": proof.get("head"),
+                "custody": rec.get("custody"),
+                "holder": rec.get("holder")}
+    return {"form": "consumer-pin"}
+
+
+def _capsule_read_commitment(root):
+    """The commitment record beside the capsule, or None.
+    A record that cannot be read or parsed is a record that
+    does not authenticate: CAPSULE_COMMITMENT_DISAGREES."""
+    p = _capsule_commitment_path(root)
+    if not os.path.exists(p):
+        return None
+    try:
+        with open(p, "rb") as f:
+            return json.loads(f.read().decode("utf-8"))
+    except (OSError, ValueError) as e:
+        raise OlaError(
+            f"CAPSULE_COMMITMENT_DISAGREES — the commitment "
+            f"record beside the capsule cannot be read "
+            f"({e}); it does not authenticate this capsule "
+            f"(REPAIR-INVENTORY-004)")
+
+
+def _capsule_authenticate(root, cfg, identity=None):
+    """Authenticate the capsule's manifest against its
+    commitment, before any epoch reads from the capsule.
+    Returns the commitment terms for the receipt, or None
+    in the pin configuration (no run-time authentication —
+    detection at judgment is that form's chartered nature).
+    A capsule with no record under a form that requires one
+    refuses CAPSULE_COMMITMENT_MISSING."""
+    if identity is None:
+        identity = _capsule_manifest_identity(
+            _capsule_manifest(root))
+    if cfg["form"] == "pin":
+        return None
+    rec = _capsule_read_commitment(root)
+    if rec is None:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_MISSING — this capsule "
+            "stands under no commitment: no commitment "
+            "record stands beside it, and a run does not "
+            "commit a capsule it merely found. Commit it "
+            "by the operator's act (eri run --capsule "
+            "--capsule-commit) or remove the capsule store "
+            "to re-materialize (REPAIR-INVENTORY-004)")
+    return _capsule_check_commitment_record(
+        rec, identity, cfg, _capsule_commitment_path(root))
+
+
+def _capsule_obtain_commitment(root, cfg, identity):
+    """Make a commitment for a capsule this process
+    materialized (or that the operator's --capsule-commit
+    act presents after verify-before-use): invoke the
+    configured commitment command with the manifest path
+    and the identity; the returned record is validated
+    before it is stored — a record that does not
+    authenticate is never written down as one."""
+    if cfg["form"] == "pin":
+        return None
+    if not cfg["commit_cmd"]:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — no commitment "
+            "command is configured (ERI_CAPSULE_COMMIT_CMD)"
+            ", so no commitment can be made for this "
+            "capsule; the run is refused rather than "
+            "proceed unanchored (REPAIR-INVENTORY-004)")
+    import subprocess as _sp
+    man_path = os.path.join(root, "capsule-manifest.json")
+    try:
+        proc = _sp.run(
+            cfg["commit_cmd"].split() + [man_path, identity],
+            capture_output=True, text=True, timeout=180)
+    except (OSError, _sp.SubprocessError) as e:
+        raise OlaError(
+            f"CAPSULE_COMMITMENT_UNAVAILABLE — the "
+            f"commitment command could not run ({e}); no "
+            f"commitment was made (REPAIR-INVENTORY-004)")
+    if proc.returncode != 0:
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — the "
+            "commitment command refused or failed (exit "
+            f"{proc.returncode}: "
+            f"{proc.stderr.strip()[:200]}); no commitment "
+            f"was made (REPAIR-INVENTORY-004)")
+    try:
+        rec = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise OlaError(
+            "CAPSULE_COMMITMENT_UNAVAILABLE — the "
+            "commitment command returned no readable "
+            "commitment record; no commitment was made "
+            "(REPAIR-INVENTORY-004)")
+    # the record is staged at a scratch path, validated
+    # there (the strata form's cross-check reads it), and
+    # only then moved beside the capsule: a record that
+    # does not authenticate is never written down as one
+    final_path = _capsule_commitment_path(root)
+    tmp_path = final_path + f".tmp-{os.getpid()}"
+    with open(tmp_path, "w") as f:
+        f.write(json.dumps(rec, sort_keys=True, indent=1)
+                + "\n")
+    try:
+        terms = _capsule_check_commitment_record(
+            rec, identity, cfg, tmp_path)
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
+    os.rename(tmp_path, final_path)
+    return terms
 
 
 def _capsule_check_bytes(path, data, what):
@@ -682,8 +1075,20 @@ def _capsule_calltime_path(path, what):
     the replication module) to the capsule, digest-checked
     at load time (charter §4.1.5). Outside capsule mode
     this is the identity."""
+    cand, _data = _capsule_calltime_bytes(path, what)
+    return cand
+
+
+def _capsule_calltime_bytes(path, what):
+    """The confinement above, returning the checked bytes
+    as well as the confined path. REPAIR-INVENTORY-004
+    (objective 4): the call-time loaders execute the module
+    from THIS byte string — the one whose digest was just
+    checked — and never re-read the path, so no second,
+    unprotected read stands between the check and the
+    execution."""
     if RUNTIME.get("capsule") is None:
-        return path
+        return path, None
     cap = RUNTIME["capsule"]
     ap = os.path.abspath(path)
     root, lockdir = cap["root"], cap["lockdir"]
@@ -706,7 +1111,49 @@ def _capsule_calltime_path(path, what):
     with open(cand, "rb") as f:
         data = f.read()
     _capsule_check_bytes(cand, data, what)
-    return cand
+    return cand, data
+
+
+class _CapsuleBytesLoader:
+    """An importlib loader that executes exactly the byte
+    string it was handed — the digest-checked bytes of a
+    capsule call-time load (REPAIR-INVENTORY-004). It reads
+    nothing from the filesystem: there is no second read
+    for an attacker to interpose on."""
+
+    def __init__(self, data, filename):
+        self._data = data
+        self._filename = filename
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, mod):
+        code = compile(self._data, self._filename, "exec")
+        exec(code, mod.__dict__)
+
+
+def _calltime_module(name, path, what):
+    """Load a call-time module (the STRATA module, the
+    replication module). Outside capsule mode this is the
+    standing importlib load, unchanged. In capsule mode the
+    module is confined and digest-checked by
+    _capsule_calltime_bytes and executed from the checked
+    bytes themselves (REPAIR-INVENTORY-004, objective 4)."""
+    import importlib.util
+    if RUNTIME.get("capsule") is None:
+        spec = importlib.util.spec_from_file_location(
+            name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    cand, data = _capsule_calltime_bytes(path, what)
+    loader = _CapsuleBytesLoader(data, cand)
+    spec = importlib.util.spec_from_file_location(
+        name, cand, loader=loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
 
 
 def _capsule_refuse_write(path):
@@ -750,6 +1197,16 @@ def _capsule_copy_tree(src_dir, dst_dir, pkg_real, rel_base,
             resolved = os.path.realpath(s)
             if resolved == pkg_real or resolved.startswith(
                     pkg_real + os.sep):
+                if not os.path.isfile(resolved):
+                    raise OlaError(
+                        f"CAPSULE_NONREGULAR_REFUSED — the "
+                        f"file link '{rel}' inside the "
+                        f"package resolves to a "
+                        f"{_capsule_type_name(os.lstat(resolved).st_mode)}"
+                        f"; the target's type governs, and "
+                        f"capsule mode serves regular files "
+                        f"only (REPAIR-INVENTORY-004, "
+                        f"disposition table)")
                 os.symlink(os.readlink(s), d)
             else:
                 raise OlaError(
@@ -758,6 +1215,15 @@ def _capsule_copy_tree(src_dir, dst_dir, pkg_real, rel_base,
                     f"outside it; capsule mode refuses the "
                     f"tree by name (REPAIR-INVENTORY-003)")
         else:
+            if not os.path.isfile(s):
+                raise OlaError(
+                    f"CAPSULE_NONREGULAR_REFUSED — "
+                    f"'{rel}' inside the package is a "
+                    f"{_capsule_type_name(os.lstat(s).st_mode)}"
+                    f"; capsule mode serves regular files "
+                    f"only and refuses this by name "
+                    f"(REPAIR-INVENTORY-004, disposition "
+                    f"table)")
             with open(s, "rb") as f:
                 data = f.read()
             with open(d, "wb") as f:
@@ -804,6 +1270,43 @@ def _capsule_materialize(root, lockdir, path, src, pkgs):
             s = os.path.join(dirpath, fn)
             d = os.path.join(root, rel)
             os.makedirs(os.path.dirname(d), exist_ok=True)
+            # REPAIR-INVENTORY-004 (§5 disposition): the
+            # loose surface serves regular files only. A
+            # link's target governs — it must stand inside
+            # the program's tree and be a regular file —
+            # and any other type refuses by name here,
+            # before a byte of it is read (the as-built
+            # code read a FIFO loose module as a stream,
+            # which is the supplement's S4 surface)
+            if os.path.islink(s):
+                tgt = os.path.realpath(s)
+                lock_real = os.path.realpath(lockdir)
+                if tgt != lock_real and not tgt.startswith(
+                        lock_real + os.sep):
+                    raise OlaError(
+                        f"CAPSULE_LINK_ESCAPES — the loose "
+                        f"module link '{rel}' points outside "
+                        f"the program's tree; capsule mode "
+                        f"refuses it by name "
+                        f"(REPAIR-INVENTORY-004)")
+                if not os.path.isfile(tgt):
+                    raise OlaError(
+                        f"CAPSULE_NONREGULAR_REFUSED — the "
+                        f"loose module link '{rel}' resolves "
+                        f"to a "
+                        f"{_capsule_type_name(os.lstat(tgt).st_mode)}"
+                        f"; capsule mode serves regular "
+                        f"files only (REPAIR-INVENTORY-004, "
+                        f"disposition table)")
+            elif not os.path.isfile(s):
+                raise OlaError(
+                    f"CAPSULE_NONREGULAR_REFUSED — the "
+                    f"loose module '{rel}' is a "
+                    f"{_capsule_type_name(os.lstat(s).st_mode)}"
+                    f"; capsule mode serves regular files "
+                    f"only and refuses this by name "
+                    f"(REPAIR-INVENTORY-004, disposition "
+                    f"table)")
             with open(s, "rb") as f:
                 data = f.read()
             with open(d, "wb") as f:
@@ -870,6 +1373,12 @@ def _capsule_verify(root, pkgs, entry_digest, entry_base,
     run's load manifest is the verified manifest, keyed by
     absolute capsule path."""
     import eripkg
+    # REPAIR-INVENTORY-004 (§5): the disposition walk runs
+    # first, over lstat only — a non-regular file swapped
+    # into the capsule (a FIFO where a module stood) is
+    # refused by name here, before any read of it could
+    # block or serve stream bytes as a digest
+    _capsule_assert_regular_tree(root)
     for name in sorted(pkgs):
         try:
             inv = eripkg._inventory_of_tree(
@@ -948,8 +1457,40 @@ def _capsule_reverify(cap):
     """Seal-time re-verification (charter §4.1.6): the
     capsule still recomputes to its identity, whole —
     package digests, the entry digest, and the
-    materialization manifest over every file it holds."""
+    materialization manifest over every file it holds.
+    REPAIR-INVENTORY-004: the disposition walk runs again
+    (a non-regular file swapped in mid-run refuses the
+    seal by name), and an anchored capsule's manifest
+    identity is recomputed and re-authenticated, so the
+    identity the receipt is about to carry is the identity
+    of the bytes that ran, authenticated at both ends of
+    the run. The specific refusal is recorded on the cap
+    for the seal message."""
     import eripkg
+    try:
+        _capsule_assert_regular_tree(cap["root"])
+    except OlaError as e:
+        cap["seal_refusal"] = str(e)
+        return False
+    cfg = cap.get("anchor_cfg")
+    if cfg is not None and cfg["form"] != "pin":
+        try:
+            identity = _capsule_manifest_identity(
+                _capsule_manifest(cap["root"]))
+            if identity != cap.get("manifest_identity"):
+                cap["seal_refusal"] = (
+                    "CAPSULE_COMMITMENT_DISAGREES — the "
+                    "capsule's manifest identity at seal "
+                    f"({identity}) is not the identity this "
+                    "run authenticated "
+                    f"({cap.get('manifest_identity')}); no "
+                    "capsule receipt is sealed "
+                    "(REPAIR-INVENTORY-004)")
+                return False
+            _capsule_authenticate(cap["root"], cfg, identity)
+        except OlaError as e:
+            cap["seal_refusal"] = str(e)
+            return False
     try:
         for name in sorted(cap["packages"]):
             inv = eripkg._inventory_of_tree(
@@ -970,7 +1511,7 @@ def _capsule_reverify(cap):
 
 
 def _capsule_setup(path, lockdir, src, host_module,
-                   host_answers):
+                   host_answers, want_commit=False):
     """Materialize (or reuse) and verify this run's capsule;
     returns the capsule state for RUNTIME. Every refusal is
     by name (OlaError). Charter §4.1, steps 1–2."""
@@ -1032,7 +1573,8 @@ def _capsule_setup(path, lockdir, src, host_module,
         sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
     root = os.path.join(lockdir, ".eri-capsule", key)
-    if not os.path.isdir(root):
+    fresh = not os.path.isdir(root)
+    if fresh:
         # build beside the store and rename into place, so
         # a capsule root that exists was complete when it
         # was built; verification below is the judge either
@@ -1053,8 +1595,52 @@ def _capsule_setup(path, lockdir, src, host_module,
     # verified tree (found by this program's B2: the seal
     # check caught the interpreter writing into the capsule)
     sys.dont_write_bytecode = True
+    # REPAIR-INVENTORY-004: the anchor. When a commitment
+    # record already stands beside the capsule, authenticate
+    # FIRST — before the digest checks — so the commitment
+    # is the first catcher for any rewrite that moves the
+    # manifest (the freeze's A1/A2 attribution). The
+    # regularity walk precedes the manifest read (it reads
+    # nothing, so a swapped-in stream cannot block or serve
+    # the read); an unreadable manifest defers to
+    # verify-before-use's own named refusal below.
+    cfg = _capsule_anchor_config()
+    commitment = None
+    identity = None
+    if cfg is not None and cfg["form"] != "pin":
+        try:
+            _capsule_assert_regular_tree(root)
+            identity = _capsule_manifest_identity(
+                _capsule_manifest(root))
+        except OlaError:
+            raise
+        except (OSError, ValueError):
+            identity = None
+        if identity is not None and os.path.exists(
+                _capsule_commitment_path(root)):
+            commitment = _capsule_authenticate(
+                root, cfg, identity)
     manifest = _capsule_verify(root, pkgs, entry_digest,
                                os.path.basename(path), lockdir)
+    if cfg is not None:
+        if identity is None:
+            identity = _capsule_manifest_identity(
+                _capsule_manifest(root))
+        if cfg["form"] == "pin":
+            commitment = {"form": "consumer-pin"}
+        elif commitment is None:
+            if fresh or want_commit:
+                # a commitment is made only for a capsule
+                # this process materialized, or by the
+                # operator's explicit --capsule-commit act
+                # — never silently for a capsule a run
+                # merely found
+                commitment = _capsule_obtain_commitment(
+                    root, cfg, identity)
+            else:
+                # refuses CAPSULE_COMMITMENT_MISSING by name
+                commitment = _capsule_authenticate(
+                    root, cfg, identity)
     terms = {"mode": "capsule",
              "threat_model": CAPSULE_THREAT_MODEL,
              "packages": pkgs,
@@ -1064,13 +1650,24 @@ def _capsule_setup(path, lockdir, src, host_module,
                             "belong to the build epoch; "
                             "capsule mode neither serves "
                             "nor claims them"}
+    if cfg is not None:
+        # REPAIR-INVENTORY-004 (§4.1.4 of its charter): the
+        # bindings carry the manifest identity and the
+        # commitment's own identity, so a judge holding the
+        # commitment can re-authenticate the run — the
+        # authentication is re-performable, not merely
+        # asserted
+        terms["manifest_identity"] = identity
+        terms["commitment"] = commitment
     if terms_host:
         terms["host_table"] = terms_host
     return {"root": root, "lockdir": lockdir, "packages": pkgs,
             "manifest": manifest, "terms": terms,
             "entry_path": os.path.join(
                 root, os.path.basename(path)),
-            "entry_digest": entry_digest}
+            "entry_digest": entry_digest,
+            "anchor_cfg": cfg, "commitment": commitment,
+            "manifest_identity": identity}
 
 
 def _resolve_module_path(spec, base_dir):
@@ -1110,12 +1707,21 @@ def _load_module_tree(spec, base_dir, cache, loading):
                        f"'{spec}' reaches itself")
     if RUNTIME.get("capsule") is not None:
         # the load is digest-checked against the verified
-        # capsule at load time (charter §4.1.3/§4.1.5)
+        # capsule at load time (charter §4.1.3/§4.1.5), and
+        # — REPAIR-INVENTORY-004, objective 4 — the bytes
+        # checked are the bytes parsed: one read, checked,
+        # then decoded from the same byte string (with the
+        # text mode's universal-newline translation applied
+        # to the decoded text). There is no second read for
+        # a swap to interpose on
         with open(path, "rb") as f:
-            _capsule_check_bytes(path, f.read(),
-                                 f"module '{spec}'")
-    with open(path) as f:
-        src = f.read()
+            _data = f.read()
+        _capsule_check_bytes(path, _data, f"module '{spec}'")
+        src = _data.decode("utf-8").replace(
+            "\r\n", "\n").replace("\r", "\n")
+    else:
+        with open(path) as f:
+            src = f.read()
     mod = _Module(spec, _module_alias(spec), path)
     loading = loading | {key}
     shapes = []
@@ -1746,7 +2352,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.6"
+ERI_VERSION = "2.9.7"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -1927,6 +2533,20 @@ def _dependency_digests(src, base_dir):
         except OSError:
             return False
         digest = hashlib.sha256(raw).hexdigest()
+        # REPAIR-INVENTORY-004 (objective 4): in capsule
+        # mode this re-read is checked against the verified
+        # manifest like every other read — the bindings may
+        # not name bytes the capsule was not verified under
+        _cap = RUNTIME.get("capsule")
+        if _cap is not None:
+            _want = _cap["manifest"].get(key)
+            if _want is not None and _want != digest:
+                raise OlaError(
+                    f"CAPSULE_LOAD_DIGEST_DISAGREES — the "
+                    f"dependency '{spec}' no longer "
+                    f"recomputes to the digest the capsule "
+                    f"was verified under; the bindings "
+                    f"refuse it (REPAIR-INVENTORY-004)")
         found[(spec, digest)] = {"spec": spec, "sha256": digest}
         ok = True
         for sub in _scan_imports(raw.decode("utf-8", "replace")):
@@ -9918,13 +10538,11 @@ def _strata_module():
                 f"strata verbs cannot find strata.py at {path} — "
                 f"set STRATA_HOME to the strata-db project")
         # capsule mode: the call-time load is confined to the
-        # capsule and digest-checked at load time
-        # (REPAIR-INVENTORY-003, coverage path 4)
-        path = _capsule_calltime_path(
-            path, "the STRATA module (strata.py)")
-        spec = importlib.util.spec_from_file_location("strata", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        # capsule, digest-checked at load time, and executed
+        # from the checked bytes (REPAIR-INVENTORY-003
+        # coverage path 4; REPAIR-INVENTORY-004 objective 4)
+        mod = _calltime_module(
+            "strata", path, "the STRATA module (strata.py)")
         _STRATA_MOD = mod
     return _STRATA_MOD
 
@@ -10101,15 +10719,14 @@ def _replication_module():
         raise OlaError(
             f"strata anchor verbs cannot find replication.py at "
             f"{path} — set STRATA_HOME to the strata-db project")
-    # capsule mode: confined + digest-checked like path 4
-    # (REPAIR-INVENTORY-003, coverage path 5)
-    path = _capsule_calltime_path(
-        path, "the STRATA replication module "
-              "(bindings/replication.py)")
-    spec = importlib.util.spec_from_file_location(
-        "eri_strata_replication", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # capsule mode: confined, digest-checked, and executed
+    # from the checked bytes, like path 4
+    # (REPAIR-INVENTORY-003 coverage path 5;
+    # REPAIR-INVENTORY-004 objective 4)
+    mod = _calltime_module(
+        "eri_strata_replication", path,
+        "the STRATA replication module "
+        "(bindings/replication.py)")
     return mod
 
 
@@ -15359,6 +15976,14 @@ def main():
             return 1
         RUNTIME["signature_profile"] = args[_spi + 1]
         args = args[:_spi] + args[_spi + 2:]
+    want_capsule_commit = "--capsule-commit" in args
+    args = [a for a in args if a != "--capsule-commit"]
+    if want_capsule_commit:
+        # REPAIR-INVENTORY-004: the commitment ceremony is
+        # an operator act of its own — materialize (if
+        # needed), verify, commit or authenticate, report;
+        # the program does not run
+        want_capsule = True
     if want_capsule:
         # REPAIR-INVENTORY-003: capsule mode is a checked run,
         # rooted — the gate runs first, the capsule second,
@@ -15366,7 +15991,7 @@ def main():
         want_checked = True
     if not args:
         print("usage: eri3.py [check] <file.ola> [--receipts] "
-              "[--checked] [--capsule]")
+              "[--checked] [--capsule] [--capsule-commit]")
         return 1
     path = args[0]
     RUNTIME["program_name"] = path
@@ -15454,11 +16079,34 @@ def main():
                     host_flags.get("module")
                     or os.environ.get("ERI_HOST_MODULE"),
                     host_flags.get("answers")
-                    or os.environ.get("ERI_HOST_ANSWERS"))
+                    or os.environ.get("ERI_HOST_ANSWERS"),
+                    want_commit=want_capsule_commit)
             except OlaError as e:
                 print(f"✗ CAPSULE RUN REFUSED — {e}")
                 return 1
             RUNTIME["capsule"] = cap
+            if want_capsule_commit:
+                _com = cap.get("commitment") or {}
+                if _com.get("form") == "consumer-pin":
+                    print("✓ capsule verified — the "
+                          "consumer-pin form makes no "
+                          "commitment at commit time; the "
+                          "manifest identity "
+                          f"{cap.get('manifest_identity')} is "
+                          "what a judge's pin must name "
+                          "(REPAIR-INVENTORY-004)")
+                else:
+                    print("✓ capsule committed — manifest "
+                          f"identity "
+                          f"{cap.get('manifest_identity')} "
+                          f"stands under a {_com.get('form')} "
+                          f"commitment (key "
+                          f"{_com.get('key_id') or _com.get('signer')}, "
+                          f"custody {_com.get('custody')}, "
+                          f"holder {_com.get('holder')}); "
+                          f"the program did not run "
+                          f"(REPAIR-INVENTORY-004)")
+                return 0
             print(f"✓ capsule materialized + verified — "
                   f"{len(cap['packages'])} package(s) under "
                   f"{cap['root']}; every load of this run is "
@@ -15533,12 +16181,20 @@ def main():
                 and not _capsule_reverify(RUNTIME["capsule"]):
             # §4.1.6: the capsule is re-verified whole
             # before the seal; a capsule that no longer
-            # recomputes to its identity seals nothing
-            print("✗ CAPSULE SEAL REFUSED — "
-                  "CAPSULE_DIGEST_DISAGREES: the capsule no "
-                  "longer recomputes to the inventory digest "
-                  "it was verified under; no capsule receipt "
-                  "is sealed")
+            # recomputes to its identity seals nothing.
+            # REPAIR-INVENTORY-004: when the re-verification
+            # recorded its specific refusal (a commitment
+            # disagreement, a non-regular swap-in), the seal
+            # message names that class, not the generic one
+            _refusal = RUNTIME["capsule"].get("seal_refusal")
+            if _refusal:
+                print(f"✗ CAPSULE SEAL REFUSED — {_refusal}")
+            else:
+                print("✗ CAPSULE SEAL REFUSED — "
+                      "CAPSULE_DIGEST_DISAGREES: the capsule no "
+                      "longer recomputes to the inventory digest "
+                      "it was verified under; no capsule receipt "
+                      "is sealed")
             RUNTIME["capsule_seal_refused"] = True
             return
         out = path + ".receipts.json"

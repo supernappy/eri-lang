@@ -10,22 +10,32 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.9.6 distribution
-> (2026-12-27) gives a receipt's signature an
-> authenticated profile declaration (TESTIFY 004): a
-> fresh seal's sidecar declares its format
-> (ola-signature-2) and its profile (v1 or legacy)
-> inside the signed message itself, so the signature
-> rules a judge applies are the rules that were
-> authenticated. Judges verify a declared sidecar
-> under its declared profile only, refuse unknown
-> formats and profiles by name before any signature
-> trial, and judge a declaration-less historical
-> sidecar by inference under a compatibility policy
-> every such verdict names — a policy the consumer can
-> pin against, or decline outright, by explicit act.
-> The engine seals as 2.9.6, and every chain still
-> verifies and replays on its own record.
+> `LICENSE-MAP.md`). The 2.9.7 distribution
+(2026-12-27) composes REPAIR-INVENTORY-004's
+authenticated capsule onto the 2.9.6 line: before
+any epoch reads a capsule, its complete
+materialization manifest is authenticated against
+a commitment held outside the run's writable
+boundary — a signed manifest digest whose custody
+class the receipt names — and the manifest and
+commitment identities are sealed in the receipt
+so a judge can re-perform the authentication. A
+coordinated rewrite of live tree, capsule, and
+manifest refuses before execution
+(CAPSULE_COMMITMENT_DISAGREES), non-regular files
+in capsule mode are refused by name
+(CAPSULE_NONREGULAR_REFUSED), and loads execute
+the very bytes that were checked — verified bytes
+are executed bytes — under threat model
+eri-capsule-tm-2. TESTIFY 004's authenticated
+profile declarations are carried unchanged: a
+fresh seal's sidecar declares its format
+(ola-signature-2) and its profile (v1 or legacy)
+inside the signed message itself, and judges
+verify a declared sidecar under its declared
+profile only.
+The engine seals as 2.9.7, and every chain still
+verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the
 rename matters everywhere: **testimony is never rewritten.**

@@ -40,7 +40,17 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > declaration-less historical sidecar is judged by
 > inference under a compatibility policy the verdict
 > names, which the consumer can pin against or decline
-> outright; the engine seals as 2.9.6). It is **ahead of the published `eri-lang` 2.8.2
+> outright; the engine seals as 2.9.6 — 2.9.7
+> authenticates the capsule: the complete
+> materialization manifest is authenticated
+> against a commitment held outside the run's
+> writable boundary before any epoch reads the
+> capsule, the manifest and commitment identities
+> are sealed in the receipt so a judge can
+> re-perform the authentication, non-regular files
+> in capsule mode are refused by name, and loads
+> execute the very bytes that were checked; the
+> engine seals as 2.9.7). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

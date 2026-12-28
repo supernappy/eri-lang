@@ -1,5 +1,41 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.7 — 2026-12-27.** Authenticates the
+execution capsule (REPAIR-INVENTORY-004), composed
+onto the 2.9.6 line. The capsule's bindings
+committed to its identity, but the materialization
+manifest anchoring its loose files was itself held
+inside the run's writable boundary: a coordinated
+rewrite of live tree, capsule, and manifest in one
+act rewrote the expectation together with the
+evidence, and the rewritten bytes executed and
+sealed (the 003 supplement's S5). A capsule run
+now authenticates the complete materialization
+manifest against a commitment held outside that
+boundary — a signed manifest digest whose custody
+class the receipt names — before any epoch reads
+the capsule, and seals the manifest and commitment
+identities in the receipt so a judge can re-perform
+the authentication. The coordinated rewrite refuses
+before execution (CAPSULE_COMMITMENT_DISAGREES);
+a missing or forged commitment refuses by name;
+and non-regular files in capsule mode are refused
+by name (CAPSULE_NONREGULAR_REFUSED). The load
+paths are closed to a single read, so loads execute
+the very bytes that were checked — verified bytes
+are executed bytes — under threat model
+eri-capsule-tm-2. The composition carries TESTIFY
+004's authenticated profile declarations unchanged,
+and the battery that proved the anchor ran at
+custody class same-operator, the commitment held
+on a separate device; no stronger custody class is
+claimed. Historical receipts are unchanged in
+meaning, and no claim is made for non-capsule runs.
+The distribution is 2.9.7 and the engine seals as
+2.9.7.
+
+---
+
 **Eri 2.9.6 — 2026-12-27.** Gives a receipt's
 signature an authenticated profile declaration
 (TESTIFY 004). Eri's signature stage judged every
