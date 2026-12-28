@@ -10,7 +10,33 @@ built so that machine-written code can be *believed*.
 > artifacts on 2026-12-25. The project was announced on
 > 2026-12-25 (ANNOUNCEMENT.md in this repository). **License: SELECTED** (2026-12-24): Apache-2.0 for the
 > core, commercial terms for the hosted layer (see
-> `LICENSE-MAP.md`). The 2.10.0 distribution
+> `LICENSE-MAP.md`). The 2.10.1 distribution
+> (2026-12-27) composes the two capsule
+> repairs onto 2.10.0. Capsule
+> materialization's loose-file surface now
+> serves `.eri` modules first, with `.ola`
+> as legacy, so a loose `.eri` module
+> beside the entry program is served in
+> capsule mode on the same terms as a
+> loose `.ola`
+> (REPAIR-CAPSULE-LOOSE-ERI-001). And a
+> host module is screened against its
+> registration — by placement inside the
+> toolchain's own tree, or by a
+> registration record presented
+> out-of-band (`eri host register`) —
+> before any import, and an unregistered
+> or mismatched module refuses by name
+> (`HOST_REGISTRATION_REFUSED`) with the
+> refusal stating that it was not imported
+> and none of its code ran, under threat
+> model eri-capsule-tm-3
+> (REPAIR-HOST-REGISTRATION-001, the
+> owner's §4.4 ruling). Registration
+> custody is SAME-OPERATOR; the record's
+> authority is its placement. The 2.10.0
+> compound forms are carried unchanged.
+> The 2.10.0 distribution
 > (2026-12-27) adds the compound forms
 > (TOKEN-DESIGN-PASS-002) to the interpreter
 > and the checker: `get(m, k, default)` with
@@ -41,7 +67,7 @@ built so that machine-written code can be *believed*.
 > The 2.9.9 declaration hardening, the 2.9.8
 > resolver repair, and the 2.9.7 capsule
 > authentication are carried unchanged.
-The engine seals as 2.10.0, and every chain still
+The engine seals as 2.10.1, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the

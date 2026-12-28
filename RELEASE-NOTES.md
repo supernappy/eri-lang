@@ -1,5 +1,81 @@
 # Eri 2.9 — release notes
 
+**Eri 2.10.1 — 2026-12-27.** Composes the
+two capsule repairs onto the shipped
+2.10.0 line (COMPOSE-2101; the two deltas
+share no line, and both composition
+orders are byte-identical). Capsule
+materialization's loose-file surface
+serves `.eri` modules first, with `.ola`
+as legacy — in the materialize copy
+filter and the verify cross-check filter
+alike — so a loose `.eri` module beside
+the entry program materializes, loads,
+and seals in capsule mode on the same
+terms as a loose `.ola`, with
+`.eri`-first precedence when both names
+stand and the same-name
+`CAPSULE_DIGEST_DISAGREES` refusal on
+tamper (REPAIR-CAPSULE-LOOSE-ERI-001).
+And under threat model
+eri-capsule-tm-3, a host module is
+screened against its registration — by
+placement inside the toolchain's own
+tree, or by a registration record (form
+`eri-host-registration-1`) presented
+out-of-band via `--host-registration` /
+`ERI_HOST_REGISTRATION`, the operator's
+act being `eri host register`, which
+never imports — before any import, on
+every presentation in every run mode; an
+unregistered or mismatched module
+refuses by name
+(`HOST_REGISTRATION_REFUSED`) with the
+refusal stating that it was not imported
+and none of its code ran
+(REPAIR-HOST-REGISTRATION-001, under the
+owner's §4.4 ruling that
+pre-registration screening is required).
+This answers CAPSULE-ADVERSARIAL-002's
+H1 finding against the shipped loader:
+on 2.10.1 the H1a construction's
+side-effect file does not exist, where
+the shipped control reproduces the
+class-(iii) record exactly. Registration
+custody is SAME-OPERATOR — the record is
+not self-authenticating; its authority
+is its placement — and INDEPENDENT
+remains unpopulated; registration is
+identity screening, not a judgment of an
+admitted module's behavior. Shipped
+2.10.0 carried neither repair: its
+capsule loose-file surface was
+`.ola`-only and §4.4 stood unenforced on
+every shipped line until this release.
+Proofs on the composed tree: Repair A's
+P0–P4 and the 004 A1 spot check hold
+(P5's sole divergence is the sealed
+block's threat-model field, tm-3 vs the
+2.9.9 control's tm-2 — Repair B's
+chartered disposition change; the
+package-surface identity P5 exists to
+prove holds in full); Repair B's H1
+family and negative family refuse by
+name before import in every form;
+prove_parity holds, prove_292_fixes
+35/35, the design002 verification
+surface is outcome-identical to the
+2.10.0 release record (the eleven forms
+untouched, the compiled-range wart
+included), the corpus baseline is 24/24
+byte-identical against shipped 2.10.0,
+and prove_package passes 11/11 on the
+owner's Mac. The 2.10.0 compound forms,
+the 2.9.9 declaration hardening, the
+2.9.8 resolver repair, and the 2.9.7
+capsule authentication are carried
+unchanged.
+
 **Eri 2.10.0 — 2026-12-27.** Adds the compound
 forms (TOKEN-DESIGN-PASS-002) to the
 interpreter and the checker, on the shipped

@@ -836,8 +836,18 @@ def _module_alias(spec):
 # The commitment holder is a named component of tm-2 with
 # a named custody position; the claims a run may make name
 # the custody class its commitment was demonstrated under.
+# tm-3 (REPAIR-HOST-REGISTRATION-001, under the owner's
+# §4.4 ruling) redraws the host-module boundary: a host
+# module is screened against its registration — by
+# placement inside the toolchain's tree, or by a
+# registration record presented out-of-band — before any
+# import, and an unregistered or mismatched module
+# refuses by name (HOST_REGISTRATION_REFUSED) with the
+# refusal stating that it was not imported and did not
+# run. Custody for registrations is SAME-OPERATOR; the
+# record's authority is its placement.
 
-CAPSULE_THREAT_MODEL = "eri-capsule-tm-2"
+CAPSULE_THREAT_MODEL = "eri-capsule-tm-3"
 CAPSULE_REFUSAL_CLASSES = (
     "CAPSULE_DIGEST_DISAGREES", "CAPSULE_LINK_ESCAPES",
     "CAPSULE_LOAD_DIGEST_DISAGREES", "CAPSULE_LOAD_OUTSIDE",
@@ -1414,8 +1424,8 @@ def _capsule_materialize(root, lockdir, path, src, pkgs):
     """Build the capsule at `root` (a fresh directory): each
     locked package tree copied entire (directory links
     dereferenced, in-package file links preserved), every
-    loose *.ola under the lockdir copied at its relative
-    path, the lockfile copied in so the capsule root is
+    loose *.eri / *.ola under the lockdir copied at its
+    relative path, the lockfile copied in so the capsule root is
     itself a judgeable tree, and the entry program written
     from the exact source bytes this run executes — never
     re-read from disk."""
@@ -1441,7 +1451,13 @@ def _capsule_materialize(root, lockdir, path, src, pkgs):
             keep.append(d)
         dirnames[:] = keep
         for fn in sorted(filenames):
-            if not fn.endswith(".ola"):
+            # REPAIR-CAPSULE-LOOSE-ERI-001: the loose
+            # surface serves .eri modules on the same
+            # terms as .ola; when both names stand, the
+            # resolver's precedence (.eri first) decides
+            # the load, exactly as outside capsule mode
+            if not (fn.endswith(".eri")
+                    or fn.endswith(".ola")):
                 continue
             rel = fn if rel_dir == "." else os.path.join(
                 rel_dir, fn)
@@ -1600,7 +1616,13 @@ def _capsule_verify(root, pkgs, entry_digest, entry_base,
             "materialized under; the run is refused before "
             "execution (REPAIR-INVENTORY-003)")
     for rel in sorted(man):
-        if not rel.endswith(".ola") or rel == entry_base \
+        # REPAIR-CAPSULE-LOOSE-ERI-001: the loose-surface
+        # cross-check covers .eri entries on identical
+        # terms to .ola entries — a changed loose .eri
+        # module refuses by the same name below
+        if not (rel.endswith(".eri")
+                or rel.endswith(".ola")) \
+                or rel == entry_base \
                 or rel.split("/")[0] in pkgs:
             continue
         live = os.path.join(lockdir, rel)
@@ -1722,26 +1744,61 @@ def _capsule_setup(path, lockdir, src, host_module,
             "verified identity to materialize "
             "(REPAIR-INVENTORY-003)")
     # Coverage path 6: the host table loaded at startup,
-    # before the gate. A host MODULE from outside the
-    # toolchain's own tree refuses the run; one inside it
-    # is admitted with its identity disclosed in the
-    # receipt's terms. An answers file loads no code; its
-    # identity is disclosed likewise.
+    # before the gate. Under tm-3 (REPAIR-HOST-
+    # REGISTRATION-001, §4.4) the loader screened the
+    # module against its registration BEFORE importing
+    # it; when that screening record stands for this
+    # module, screening is the admission authority here:
+    # setup cross-checks the live bytes against the
+    # screened digest and discloses the module's identity
+    # (path + digest, as before) plus the registration
+    # that admitted it. When no screening record stands —
+    # a direct internal call that bypassed main(), outside
+    # the CLI surface — the legacy placement disposition
+    # below runs exactly as shipped. An answers file
+    # loads no code; its identity is disclosed likewise.
     terms_host = {}
     if host_module:
-        tdir = os.path.dirname(os.path.abspath(__file__))
         mp = os.path.abspath(host_module)
-        if not mp.startswith(tdir + os.sep):
-            raise OlaError(
-                f"CAPSULE_HOST_TABLE_REFUSED — the host "
-                f"module {host_module} loads from outside "
-                f"the toolchain's own tree; capsule mode "
-                f"refuses to start (REPAIR-INVENTORY-003, "
-                f"coverage path 6)")
-        with open(mp, "rb") as f:
-            terms_host["module"] = {
-                "path": mp,
-                "sha256": hashlib.sha256(f.read()).hexdigest()}
+        reg = RUNTIME.get("host_registration")
+        if reg is not None \
+                and reg.get("path") == os.path.realpath(
+                    host_module):
+            with open(mp, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+            if digest != reg["sha256"]:
+                raise OlaError(
+                    f"HOST_REGISTRATION_REFUSED — the host "
+                    f"module {host_module} changed after "
+                    f"screening: its bytes now hash to "
+                    f"{digest}, but the registration that "
+                    f"admitted it names {reg['sha256']}; "
+                    f"the run does not proceed on a "
+                    f"registration that no longer matches "
+                    f"(REPAIR-HOST-REGISTRATION-001, threat "
+                    f"model eri-capsule-tm-3)")
+            terms_host["module"] = {"path": mp,
+                                    "sha256": digest}
+            terms_reg = {"form": reg["form"]}
+            if reg["form"] == "record":
+                terms_reg["record_path"] = reg["record_path"]
+                terms_reg["record_sha256"] = \
+                    reg["record_sha256"]
+            terms_host["registration"] = terms_reg
+        else:
+            tdir = os.path.dirname(os.path.abspath(__file__))
+            if not mp.startswith(tdir + os.sep):
+                raise OlaError(
+                    f"CAPSULE_HOST_TABLE_REFUSED — the host "
+                    f"module {host_module} loads from outside "
+                    f"the toolchain's own tree; capsule mode "
+                    f"refuses to start (REPAIR-INVENTORY-003, "
+                    f"coverage path 6)")
+            with open(mp, "rb") as f:
+                terms_host["module"] = {
+                    "path": mp,
+                    "sha256": hashlib.sha256(
+                        f.read()).hexdigest()}
     if host_answers:
         with open(host_answers, "rb") as f:
             terms_host["answers"] = {
@@ -2566,7 +2623,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.10.0"
+ERI_VERSION = "2.10.1"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -9541,17 +9598,197 @@ def host_manifest_for(program_path, explicit=None):
     return cand if os.path.exists(cand) else None
 
 
-def _load_host_table(module_path=None, answers_path=None):
+HOST_REGISTRATION_FORM = "eri-host-registration-1"
+
+
+def _host_registration_refused(reason, module_path):
+    """The §4.4 refusal (REPAIR-HOST-REGISTRATION-001):
+    named, reasoned, and stating the fact the pre-repair
+    capsule refusal omitted — the module was NOT imported
+    and none of its code ran."""
+    return OlaError(
+        f"HOST_REGISTRATION_REFUSED — the host module "
+        f"{module_path} {reason}; it was NOT imported and "
+        f"none of its code ran (REPAIR-HOST-REGISTRATION-001, "
+        f"threat model eri-capsule-tm-3)")
+
+
+def _screen_host_module(module_path, registration_path=None):
+    """Pre-registration screening (§4.4): decide, BEFORE
+    any import, whether the presented host module is
+    registered. Returns the screening record for
+    RUNTIME["host_registration"]:
+
+      {"form": "placement", "path", "sha256"} — the
+        module's resolved path stands inside the
+        toolchain's own tree; placement is registration.
+      {"form": "record", "path", "sha256",
+       "record_path", "record_sha256"} — a registration
+        record presented out-of-band names the module's
+        identity (resolved path + SHA-256 of its bytes).
+
+    Returns None in exactly one case: an in-tree module
+    that cannot be read — placement admits it and the
+    shipped load path's own HOST REFUSED names the
+    failure, as before this repair. Every other failure
+    refuses by name (HOST_REGISTRATION_REFUSED).
+    Reading the module's bytes to hash them is not
+    importing it; this function executes no module code.
+    """
+    tdir = os.path.realpath(
+        os.path.dirname(os.path.abspath(__file__)))
+    mp = os.path.realpath(module_path)
+    try:
+        with open(mp, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        digest = None
+    if mp.startswith(tdir + os.sep):
+        if digest is None:
+            return None
+        return {"form": "placement", "path": mp,
+                "sha256": digest}
+    if digest is None:
+        raise _host_registration_refused(
+            "cannot be read, so no registration can be "
+            "checked against its bytes", module_path)
+    if not registration_path:
+        raise _host_registration_refused(
+            "is not registered: it stands outside the "
+            "toolchain's own tree and no registration "
+            "record was presented to this run "
+            "(--host-registration / ERI_HOST_REGISTRATION)",
+            module_path)
+    rp = os.path.realpath(registration_path)
+    try:
+        with open(rp, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        raise _host_registration_refused(
+            f"is not registered: the registration record "
+            f"{registration_path} cannot be read ({e})",
+            module_path)
+    try:
+        rec = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise _host_registration_refused(
+            f"is not registered: the record "
+            f"{registration_path} is not JSON, so it is "
+            f"not a registration record (form "
+            f"{HOST_REGISTRATION_FORM})", module_path)
+    if not isinstance(rec, dict) \
+            or rec.get("form") != HOST_REGISTRATION_FORM \
+            or not isinstance(rec.get("modules"), list):
+        raise _host_registration_refused(
+            f"is not registered: the record "
+            f"{registration_path} does not carry the form "
+            f"{HOST_REGISTRATION_FORM}", module_path)
+    for entry in rec["modules"]:
+        if isinstance(entry, dict) and entry.get("path") \
+                and os.path.realpath(str(entry["path"])) == mp:
+            if entry.get("sha256") == digest:
+                return {"form": "record", "path": mp,
+                        "sha256": digest, "record_path": rp,
+                        "record_sha256": hashlib.sha256(
+                            raw).hexdigest()}
+            raise _host_registration_refused(
+                f"is registered under a different digest: "
+                f"the record names sha256 "
+                f"{entry.get('sha256')} for it, but its "
+                f"current bytes hash to {digest} — its "
+                f"bytes changed after registration",
+                module_path)
+    raise _host_registration_refused(
+        f"is not registered: the record "
+        f"{registration_path} carries no entry for it",
+        module_path)
+
+
+def _host_register_cli(rest, host_flags):
+    """`eri host register MODULE [--record PATH]` — the
+    host operator's registration act (§4.4). Computes the
+    module's identity and writes or updates its entry in
+    the registration record; with no record named, prints
+    the entry as JSON for the operator to place. This
+    path reads the module's bytes; it never imports it.
+    """
+    if len(rest) < 2 or rest[0] != "register":
+        print("usage: eri host register <module> "
+              "[--record PATH]", file=sys.stderr)
+        return 1
+    module = rest[1]
+    record_path = host_flags.get("registration") \
+        or os.environ.get("ERI_HOST_REGISTRATION")
+    if "--record" in rest:
+        i = rest.index("--record")
+        if i + 1 >= len(rest):
+            print("usage: --record needs a path",
+                  file=sys.stderr)
+            return 1
+        record_path = rest[i + 1]
+    mp = os.path.realpath(module)
+    try:
+        with open(mp, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+    except OSError as e:
+        print(f"eri host register: cannot read the host "
+              f"module {module} ({e})", file=sys.stderr)
+        return 1
+    entry = {"path": mp, "sha256": digest}
+    if not record_path:
+        print(json.dumps(entry, indent=2))
+        return 0
+    rec = {"form": HOST_REGISTRATION_FORM, "modules": []}
+    if os.path.exists(record_path):
+        try:
+            with open(record_path) as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = None
+        if not (isinstance(old, dict)
+                and old.get("form") == HOST_REGISTRATION_FORM
+                and isinstance(old.get("modules"), list)):
+            print(f"eri host register: the existing record "
+                  f"{record_path} is not readable as "
+                  f"{HOST_REGISTRATION_FORM}; refusing to "
+                  f"overwrite it", file=sys.stderr)
+            return 1
+        rec = old
+    rec["modules"] = [
+        e for e in rec["modules"]
+        if not (isinstance(e, dict) and e.get("path")
+                and os.path.realpath(str(e["path"])) == mp)]
+    rec["modules"].append(entry)
+    with open(record_path, "w") as f:
+        json.dump(rec, f, indent=2)
+        f.write("\n")
+    print(f"registered {mp} (sha256 {digest}) "
+          f"in {record_path}")
+    return 0
+
+
+def _load_host_table(module_path=None, answers_path=None,
+                     registration_path=None):
     """Build the registered host table {name: callable} from
     out-of-band registrations. A module contributes its HOST
     dict, else its public callables. An answers file maps a
     name to a constant result, or to {"queue": [...]} consumed
-    in call order. Eri itself supplies NO implementation."""
+    in call order. Eri itself supplies NO implementation.
+    A presented module is screened against its §4.4
+    registration (REPAIR-HOST-REGISTRATION-001) BEFORE it
+    is imported — this is the loader's only host-module
+    import, and no code path reaches it unscreened."""
     table = {}
     module_path = module_path or os.environ.get("ERI_HOST_MODULE")
     answers_path = answers_path \
         or os.environ.get("ERI_HOST_ANSWERS")
+    registration_path = registration_path \
+        or os.environ.get("ERI_HOST_REGISTRATION")
     if module_path:
+        reg = _screen_host_module(module_path,
+                                  registration_path)
+        if reg is not None:
+            RUNTIME["host_registration"] = reg
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "eri_host_module", module_path)
@@ -16302,7 +16539,8 @@ def main():
     host_flags = {}
     for flag, key in (("--host-manifest", "manifest"),
                       ("--host-module", "module"),
-                      ("--host-answers", "answers")):
+                      ("--host-answers", "answers"),
+                      ("--host-registration", "registration")):
         if flag in args:
             i = args.index(flag)
             if i + 1 >= len(args):
@@ -16310,11 +16548,18 @@ def main():
                 return 1
             host_flags[key] = args[i + 1]
             args = args[:i] + args[i + 2:]
+    # `eri host register` is the operator's §4.4
+    # registration act; it is dispatched before the
+    # startup host load and never imports the module it
+    # registers (REPAIR-HOST-REGISTRATION-001).
+    if args and args[0] == "host":
+        return _host_register_cli(args[1:], host_flags)
     if host_flags or os.environ.get("ERI_HOST_MODULE") \
             or os.environ.get("ERI_HOST_ANSWERS"):
         try:
             RUNTIME["host_table"] = _load_host_table(
-                host_flags.get("module"), host_flags.get("answers"))
+                host_flags.get("module"), host_flags.get("answers"),
+                host_flags.get("registration"))
         except OlaError as e:
             print(f"ola: {e}", file=sys.stderr)
             return 1

@@ -89,7 +89,27 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > at compile time, and its own 1-arg `range`
 > is unchanged, so compiled `range(1, 4)`
 > still prints `[0]` there; the engine seals
-> as 2.10.0). It is **ahead of the published `eri-lang` 2.8.2
+> as 2.10.0 — 2.10.1 (COMPOSE-2101) composes
+> the two capsule repairs onto 2.10.0:
+> capsule materialization's loose-file
+> surface serves `.eri` modules first with
+> `.ola` as legacy, so a loose `.eri`
+> module beside the entry program is
+> served in capsule mode on the same terms
+> as a loose `.ola`
+> (REPAIR-CAPSULE-LOOSE-ERI-001); and a host
+> module is screened against its
+> registration — by placement inside the
+> toolchain's own tree, or by a
+> registration record presented
+> out-of-band (`eri host register`) —
+> before any import, refusing by name
+> (HOST_REGISTRATION_REFUSED) with the
+> refusal stating that it was not imported
+> and none of its code ran, under threat
+> model eri-capsule-tm-3
+> (REPAIR-HOST-REGISTRATION-001); the
+> engine seals as 2.10.1). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its
