@@ -17,7 +17,7 @@ Usage:
   eri3.py check <file.ola>          run program + examples
   eri3.py verify <receipts.json>    verify a receipt chain
 """
-import sys, os, json, hashlib, time, re, math, struct
+import sys, os, json, hashlib, time, re, math, struct, shutil
 import ast, base64, platform
 from array import array
 
@@ -609,8 +609,481 @@ def _module_alias(spec):
         alias = "_" + alias
     return alias
 
+# ------------------------------------------------------------ capsule
+# REPAIR-INVENTORY-003 (2.9.5) — the execution capsule. A
+# --capsule run is a checked run whose every code load, at
+# every epoch, is served from a verified materialization of
+# the gate-verified trees: the capsule. REPAIR-INVENTORY-002
+# demonstrated that under 2.9.3 the bytes a checked run
+# executes can differ from the inventory its receipt seals —
+# the divergence entering between the gate's recomputation
+# and the load, including by the executing program's own
+# file powers (its S2 construction leaves no trace at all
+# once the tree is restored). The capsule closes that window
+# by construction: materialize the verified trees, verify
+# the materialization before use, root the checker, the
+# parser, the bindings and the call-time loads in it and
+# nowhere else, refuse writes into it by name, digest-check
+# call-time loads at load time, and re-verify the whole
+# capsule before the receipt seals. The enforcement is this
+# toolchain's own loader and file-power layer — in-process,
+# not an OS guarantee (charter §4.2). Threat model
+# eri-capsule-tm-1 (charter §3): a same-authority process
+# mutating the tree or the capsule, and the program itself
+# through its granted powers; outside it, named in the
+# charter. Every hook below is inert unless
+# RUNTIME["capsule"] is set, so non-capsule runs are
+# untouched; the checker subprocess learns the mode from
+# ERI_CAPSULE_MODE, and only for the std/ posture.
+
+CAPSULE_THREAT_MODEL = "eri-capsule-tm-1"
+CAPSULE_REFUSAL_CLASSES = (
+    "CAPSULE_DIGEST_DISAGREES", "CAPSULE_LINK_ESCAPES",
+    "CAPSULE_LOAD_DIGEST_DISAGREES", "CAPSULE_LOAD_OUTSIDE",
+    "CAPSULE_LOAD_REFUSED", "CAPSULE_NO_LOCKFILE",
+    "CAPSULE_HOST_TABLE_REFUSED", "CAPSULE_STD_REFUSED",
+    "CAPSULE_VM_REFUSED", "CAPSULE_WRITE_REFUSED")
+
+
+def _capsule_check_bytes(path, data, what):
+    cap = RUNTIME["capsule"]
+    want = cap["manifest"].get(os.path.abspath(path))
+    if want is None or hashlib.sha256(data).hexdigest() != want:
+        raise OlaError(
+            f"CAPSULE_LOAD_DIGEST_DISAGREES — {what} no longer "
+            f"recomputes to the digest the capsule was "
+            f"verified under; the load is refused "
+            f"(REPAIR-INVENTORY-003)")
+
+
+def _capsule_translate(path):
+    """The capsule counterpart of a resolved path, or a named
+    refusal. A path already inside the capsule stands; a path
+    under the lockdir translates to its counterpart; anything
+    else is a load the capsule cannot serve."""
+    cap = RUNTIME["capsule"]
+    ap = os.path.abspath(path)
+    root = cap["root"]
+    if ap == root or ap.startswith(root + os.sep):
+        return ap
+    lockdir = cap["lockdir"]
+    if ap.startswith(lockdir + os.sep):
+        cand = os.path.join(root, os.path.relpath(ap, lockdir))
+        if os.path.exists(cand):
+            return cand
+    raise OlaError(
+        f"CAPSULE_LOAD_OUTSIDE — '{path}' resolves outside "
+        f"the execution capsule; capsule mode serves loads "
+        f"from the capsule only (REPAIR-INVENTORY-003)")
+
+
+def _capsule_calltime_path(path, what):
+    """Confine a call-time importlib load (the STRATA module,
+    the replication module) to the capsule, digest-checked
+    at load time (charter §4.1.5). Outside capsule mode
+    this is the identity."""
+    if RUNTIME.get("capsule") is None:
+        return path
+    cap = RUNTIME["capsule"]
+    ap = os.path.abspath(path)
+    root, lockdir = cap["root"], cap["lockdir"]
+    if ap.startswith(root + os.sep):
+        cand = ap
+    elif ap.startswith(lockdir + os.sep):
+        cand = os.path.join(root, os.path.relpath(ap, lockdir))
+    else:
+        raise OlaError(
+            f"CAPSULE_LOAD_REFUSED — {what} resolves outside "
+            f"every locked tree ({path}); capsule mode "
+            f"refuses the load and discloses the refusal "
+            f"class in the receipt's terms "
+            f"(REPAIR-INVENTORY-003, coverage paths 4–5)")
+    if not os.path.exists(cand):
+        raise OlaError(
+            f"CAPSULE_LOAD_REFUSED — {what} is not in the "
+            f"capsule ({path}); capsule mode refuses the "
+            f"load (REPAIR-INVENTORY-003, coverage paths 4–5)")
+    with open(cand, "rb") as f:
+        data = f.read()
+    _capsule_check_bytes(cand, data, what)
+    return cand
+
+
+def _capsule_refuse_write(path):
+    """Charter §4.1.4: for the duration of a capsule run the
+    runtime's file powers refuse any write whose target
+    resolves inside the capsule, by name."""
+    cap = RUNTIME.get("capsule")
+    if cap is None:
+        return
+    root = os.path.realpath(cap["root"])
+    ap = os.path.realpath(path)
+    if ap == root or ap.startswith(root + os.sep):
+        raise OlaError(
+            f"CAPSULE_WRITE_REFUSED — '{path}' resolves "
+            f"inside the execution capsule; a capsule run's "
+            f"file powers do not write the verified tree "
+            f"(REPAIR-INVENTORY-003)")
+
+
+def _capsule_copy_tree(src_dir, dst_dir, pkg_real, rel_base,
+                       ancestors):
+    os.makedirs(dst_dir, exist_ok=True)
+    for name in sorted(os.listdir(src_dir)):
+        s = os.path.join(src_dir, name)
+        d = os.path.join(dst_dir, name)
+        rel = os.path.join(rel_base, name) if rel_base else name
+        if os.path.islink(s) and os.path.isdir(s):
+            tgt = os.path.realpath(s)
+            if tgt in ancestors:
+                raise OlaError(
+                    f"CAPSULE_LINK_ESCAPES — the directory "
+                    f"link '{rel}' inside the package loops; "
+                    f"capsule mode refuses the tree by name")
+            _capsule_copy_tree(s, d, pkg_real, rel,
+                               ancestors | {tgt})
+        elif os.path.isdir(s):
+            _capsule_copy_tree(
+                s, d, pkg_real, rel,
+                ancestors | {os.path.realpath(s)})
+        elif os.path.islink(s):
+            resolved = os.path.realpath(s)
+            if resolved == pkg_real or resolved.startswith(
+                    pkg_real + os.sep):
+                os.symlink(os.readlink(s), d)
+            else:
+                raise OlaError(
+                    f"CAPSULE_LINK_ESCAPES — the file link "
+                    f"'{rel}' inside the package points "
+                    f"outside it; capsule mode refuses the "
+                    f"tree by name (REPAIR-INVENTORY-003)")
+        else:
+            with open(s, "rb") as f:
+                data = f.read()
+            with open(d, "wb") as f:
+                f.write(data)
+
+
+def _capsule_materialize(root, lockdir, path, src, pkgs):
+    """Build the capsule at `root` (a fresh directory): each
+    locked package tree copied entire (directory links
+    dereferenced, in-package file links preserved), every
+    loose *.ola under the lockdir copied at its relative
+    path, the lockfile copied in so the capsule root is
+    itself a judgeable tree, and the entry program written
+    from the exact source bytes this run executes — never
+    re-read from disk."""
+    os.makedirs(root)
+    with open(os.path.join(lockdir, "eri.lock.json"),
+              "rb") as f:
+        lock_bytes = f.read()
+    with open(os.path.join(root, "eri.lock.json"), "wb") as f:
+        f.write(lock_bytes)
+    for name in sorted(pkgs):
+        live = os.path.join(lockdir, name)
+        _capsule_copy_tree(live, os.path.join(root, name),
+                           os.path.realpath(live), "",
+                           {os.path.realpath(live)})
+    entry_base = os.path.basename(path)
+    for dirpath, dirnames, filenames in os.walk(lockdir):
+        rel_dir = os.path.relpath(dirpath, lockdir)
+        keep = []
+        for d in dirnames:
+            if rel_dir == "." and (d == ".eri-capsule"
+                                   or d in pkgs):
+                continue
+            keep.append(d)
+        dirnames[:] = keep
+        for fn in sorted(filenames):
+            if not fn.endswith(".ola"):
+                continue
+            rel = fn if rel_dir == "." else os.path.join(
+                rel_dir, fn)
+            if rel == entry_base:
+                continue
+            s = os.path.join(dirpath, fn)
+            d = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            with open(s, "rb") as f:
+                data = f.read()
+            with open(d, "wb") as f:
+                f.write(data)
+    with open(os.path.join(root, entry_base), "wb") as f:
+        f.write(src.encode())
+    # the materialization manifest: the digest of every file
+    # the capsule holds, recorded as materialized. Package
+    # files are independently anchored by the lockfile and
+    # the entry by the executed source, but the loose
+    # surface has no other anchor — this manifest is what a
+    # later verification (before use, and again at seal)
+    # holds the capsule to.
+    man = {}
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for fn in filenames:
+            p = os.path.join(dirpath, fn)
+            rel = os.path.relpath(p, root)
+            with open(p, "rb") as f:
+                man[rel] = hashlib.sha256(f.read()).hexdigest()
+    with open(os.path.join(root, "capsule-manifest.json"),
+              "w") as f:
+        f.write(json.dumps(man, sort_keys=True, indent=1)
+                + "\n")
+
+
+def _capsule_manifest(root):
+    """The capsule's materialization manifest, read back:
+    {relative path: sha256} as recorded when the capsule
+    was built."""
+    with open(os.path.join(root, "capsule-manifest.json"),
+              "rb") as f:
+        return json.loads(f.read().decode("utf-8"))
+
+
+def _capsule_manifest_holds(root, man):
+    """Every file the manifest names still recomputes to
+    its recorded digest, and the capsule holds no file the
+    manifest does not name."""
+    seen = {}
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for fn in filenames:
+            p = os.path.join(dirpath, fn)
+            rel = os.path.relpath(p, root)
+            if rel == "capsule-manifest.json":
+                continue
+            with open(p, "rb") as f:
+                seen[rel] = hashlib.sha256(f.read()).hexdigest()
+    return seen == man
+
+
+def _capsule_verify(root, pkgs, entry_digest, entry_base,
+                    lockdir):
+    """Verify-before-use (charter §4.1.2): every package in
+    the capsule recomputes to the lockfile's inventory
+    digest; the entry recomputes to the executed source's
+    digest; the whole capsule still recomputes to its
+    materialization manifest; and the loose surface still
+    recomputes to the program as it stands in the live
+    tree (a capsule is a pinned artifact: when the loose
+    modules change, the operator removes the capsule store
+    to re-materialize — the refusal names the remedy).
+    Disagreement refuses by name, before execution. The
+    run's load manifest is the verified manifest, keyed by
+    absolute capsule path."""
+    import eripkg
+    for name in sorted(pkgs):
+        try:
+            inv = eripkg._inventory_of_tree(
+                os.path.join(root, name))
+        except Exception as e:
+            raise OlaError(
+                f"CAPSULE_DIGEST_DISAGREES — the capsule's "
+                f"package '{name}' could not be inventoried "
+                f"({e}); the run is refused before execution "
+                f"(REPAIR-INVENTORY-003)")
+        recomputed = eripkg._inventory_digest(inv)
+        if recomputed != pkgs[name]:
+            raise OlaError(
+                f"CAPSULE_DIGEST_DISAGREES — the capsule's "
+                f"package '{name}' recomputes to "
+                f"{recomputed}, not the verified inventory "
+                f"digest {pkgs[name]}; the run is refused "
+                f"before execution (REPAIR-INVENTORY-003)")
+    with open(os.path.join(root, entry_base), "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != entry_digest:
+            raise OlaError(
+                "CAPSULE_DIGEST_DISAGREES — the capsule's "
+                "entry program no longer recomputes to the "
+                "source this run executes; the run is "
+                "refused before execution "
+                "(REPAIR-INVENTORY-003)")
+    try:
+        man = _capsule_manifest(root)
+    except (OSError, ValueError) as e:
+        raise OlaError(
+            f"CAPSULE_DIGEST_DISAGREES — the capsule's "
+            f"materialization manifest cannot be read ({e}); "
+            f"the run is refused before execution "
+            f"(REPAIR-INVENTORY-003)")
+    if not _capsule_manifest_holds(root, man):
+        raise OlaError(
+            "CAPSULE_DIGEST_DISAGREES — the capsule no "
+            "longer recomputes to the manifest it was "
+            "materialized under; the run is refused before "
+            "execution (REPAIR-INVENTORY-003)")
+    for rel in sorted(man):
+        if not rel.endswith(".ola") or rel == entry_base \
+                or rel.split("/")[0] in pkgs:
+            continue
+        live = os.path.join(lockdir, rel)
+        if not os.path.isfile(live):
+            # the comparison is a byte identity, so it
+            # applies to regular files; a non-regular live
+            # path (a FIFO, a device) is a stream, not a
+            # byte string — it cannot be re-read for the
+            # same bytes, and the capsule's copy of it
+            # stands on the materialization manifest alone
+            continue
+        try:
+            with open(live, "rb") as f:
+                live_digest = hashlib.sha256(
+                    f.read()).hexdigest()
+        except OSError:
+            live_digest = None
+        if live_digest != man[rel]:
+            raise OlaError(
+                f"CAPSULE_DIGEST_DISAGREES — the loose "
+                f"module '{rel}' no longer recomputes to "
+                f"the digest the capsule was materialized "
+                f"under: the program's loose modules "
+                f"changed, or the capsule was altered. A "
+                f"capsule is a pinned artifact — remove "
+                f"the capsule store (.eri-capsule) to "
+                f"re-materialize from the program as it "
+                f"stands (REPAIR-INVENTORY-003)")
+    return {os.path.join(root, rel): d
+            for rel, d in man.items()}
+
+
+def _capsule_reverify(cap):
+    """Seal-time re-verification (charter §4.1.6): the
+    capsule still recomputes to its identity, whole —
+    package digests, the entry digest, and the
+    materialization manifest over every file it holds."""
+    import eripkg
+    try:
+        for name in sorted(cap["packages"]):
+            inv = eripkg._inventory_of_tree(
+                os.path.join(cap["root"], name))
+            if eripkg._inventory_digest(inv) \
+                    != cap["packages"][name]:
+                return False
+        with open(cap["entry_path"], "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() \
+                    != cap["entry_digest"]:
+                return False
+        if not _capsule_manifest_holds(
+                cap["root"], _capsule_manifest(cap["root"])):
+            return False
+    except (OSError, ValueError, eripkg.InventoryLinkEscape):
+        return False
+    return True
+
+
+def _capsule_setup(path, lockdir, src, host_module,
+                   host_answers):
+    """Materialize (or reuse) and verify this run's capsule;
+    returns the capsule state for RUNTIME. Every refusal is
+    by name (OlaError). Charter §4.1, steps 1–2."""
+    import eripkg
+    if not os.path.exists(os.path.join(lockdir,
+                                       "eri.lock.json")):
+        raise OlaError(
+            "CAPSULE_NO_LOCKFILE — capsule mode needs a "
+            "lockfile beside the program: the capsule's "
+            "identity is the lockfile's inventory digest, "
+            "and this run has none (REPAIR-INVENTORY-003)")
+    lock = eripkg._read_lock(lockdir)
+    pkgs = {}
+    for name in sorted(lock.get("packages", {})):
+        e = lock["packages"][name]
+        if e.get("files") is None \
+                or not e.get("inventory_sha256"):
+            raise OlaError(
+                f"CAPSULE_NO_LOCKFILE — package '{name}' "
+                f"has no recorded inventory; the capsule's "
+                f"identity is the inventory digest (re-add "
+                f"the package to establish one)")
+        pkgs[name] = e["inventory_sha256"]
+    if not pkgs:
+        raise OlaError(
+            "CAPSULE_NO_LOCKFILE — the lockfile beside the "
+            "program records no packages; there is no "
+            "verified identity to materialize "
+            "(REPAIR-INVENTORY-003)")
+    # Coverage path 6: the host table loaded at startup,
+    # before the gate. A host MODULE from outside the
+    # toolchain's own tree refuses the run; one inside it
+    # is admitted with its identity disclosed in the
+    # receipt's terms. An answers file loads no code; its
+    # identity is disclosed likewise.
+    terms_host = {}
+    if host_module:
+        tdir = os.path.dirname(os.path.abspath(__file__))
+        mp = os.path.abspath(host_module)
+        if not mp.startswith(tdir + os.sep):
+            raise OlaError(
+                f"CAPSULE_HOST_TABLE_REFUSED — the host "
+                f"module {host_module} loads from outside "
+                f"the toolchain's own tree; capsule mode "
+                f"refuses to start (REPAIR-INVENTORY-003, "
+                f"coverage path 6)")
+        with open(mp, "rb") as f:
+            terms_host["module"] = {
+                "path": mp,
+                "sha256": hashlib.sha256(f.read()).hexdigest()}
+    if host_answers:
+        with open(host_answers, "rb") as f:
+            terms_host["answers"] = {
+                "path": os.path.abspath(host_answers),
+                "sha256": hashlib.sha256(f.read()).hexdigest()}
+    entry_digest = hashlib.sha256(src.encode()).hexdigest()
+    key = hashlib.sha256(json.dumps(
+        {"packages": pkgs, "entry": entry_digest},
+        sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+    root = os.path.join(lockdir, ".eri-capsule", key)
+    if not os.path.isdir(root):
+        # build beside the store and rename into place, so
+        # a capsule root that exists was complete when it
+        # was built; verification below is the judge either
+        # way
+        tmp = root + f".tmp-{os.getpid()}"
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        try:
+            _capsule_materialize(tmp, lockdir, path, src, pkgs)
+            os.rename(tmp, root)
+        except BaseException:
+            if os.path.exists(tmp):
+                shutil.rmtree(tmp, ignore_errors=True)
+            raise
+    # a capsule run writes no bytecode caches anywhere:
+    # the interpreter's own __pycache__ write beside a
+    # capsule-served module would otherwise land inside the
+    # verified tree (found by this program's B2: the seal
+    # check caught the interpreter writing into the capsule)
+    sys.dont_write_bytecode = True
+    manifest = _capsule_verify(root, pkgs, entry_digest,
+                               os.path.basename(path), lockdir)
+    terms = {"mode": "capsule",
+             "threat_model": CAPSULE_THREAT_MODEL,
+             "packages": pkgs,
+             "refusal_classes": list(CAPSULE_REFUSAL_CLASSES),
+             "engine": "tree-walker",
+             "build_epoch": "compiled-backend artifacts "
+                            "belong to the build epoch; "
+                            "capsule mode neither serves "
+                            "nor claims them"}
+    if terms_host:
+        terms["host_table"] = terms_host
+    return {"root": root, "lockdir": lockdir, "packages": pkgs,
+            "manifest": manifest, "terms": terms,
+            "entry_path": os.path.join(
+                root, os.path.basename(path)),
+            "entry_digest": entry_digest}
+
+
 def _resolve_module_path(spec, base_dir):
     if spec.startswith("std/"):
+        if RUNTIME.get("capsule") is not None \
+                or os.environ.get("ERI_CAPSULE_MODE"):
+            raise OlaError(
+                f"CAPSULE_STD_REFUSED — capsule mode refuses "
+                f"the std/ load '{spec}': std/ bytes are not "
+                f"under a pinned identity in this mode, and "
+                f"the refusal is disclosed in the receipt's "
+                f"terms (REPAIR-INVENTORY-003, coverage "
+                f"path 9)")
         p = os.path.join(STDLIB_DIR, spec[4:] + ".ola")
     else:
         p = os.path.join(base_dir, spec + ".ola")
@@ -618,6 +1091,8 @@ def _resolve_module_path(spec, base_dir):
     if not os.path.exists(p):
         raise OlaError(f"IMPORT FAILED: no module at '{spec}' "
                        f"(looked for {p})")
+    if RUNTIME.get("capsule") is not None:
+        p = _capsule_translate(p)
     return p
 
 def _scan_imports(src):
@@ -633,6 +1108,12 @@ def _load_module_tree(spec, base_dir, cache, loading):
     if key in loading:
         raise OlaError(f"IMPORT FAILED: circular import — "
                        f"'{spec}' reaches itself")
+    if RUNTIME.get("capsule") is not None:
+        # the load is digest-checked against the verified
+        # capsule at load time (charter §4.1.3/§4.1.5)
+        with open(path, "rb") as f:
+            _capsule_check_bytes(path, f.read(),
+                                 f"module '{spec}'")
     with open(path) as f:
         src = f.read()
     mod = _Module(spec, _module_alias(spec), path)
@@ -1265,7 +1746,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.9.4"
+ERI_VERSION = "2.9.5"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -1529,6 +2010,19 @@ def _bindings_obj(src, base_dir, engine, runtime):
     lock = _lock_binding(base_dir)
     if lock is not None:
         b["lock"] = lock
+    cap = RUNTIME.get("capsule")
+    if cap is not None:
+        # REPAIR-INVENTORY-003 (§6.1): a capsule run's
+        # bindings state the capsule's identity — per
+        # package, the inventory digest the capsule
+        # recomputes to (the capsule identity IS that
+        # digest for a path-preserving materialization;
+        # the bridge is proven by the program's B4, not
+        # asserted here) — plus the mode marker, the
+        # threat-model version, and the refusal classes in
+        # force. Additive like "lock": a plain run's record
+        # is unchanged.
+        b["capsule"] = cap["terms"]
     return b
 
 
@@ -5712,6 +6206,9 @@ def _builtin_tsave(args):
                 f"{args[1]} than it recorded")
         receipt("power", e["detail"], encoded)
         return len(payload)
+    # capsule mode: refused by name, like write_file
+    # (REPAIR-INVENTORY-003, coverage path 7)
+    _capsule_refuse_write(args[1])
     try:
         with open(args[1], "wb") as f:
             f.write(payload)
@@ -8131,6 +8628,9 @@ def _builtin_write_file(args):
                 f"writes different content to {path} than it recorded")
         receipt("power", e["detail"], text)
         return len(text)
+    # capsule mode: writes into the capsule are refused by
+    # name (REPAIR-INVENTORY-003, coverage path 7)
+    _capsule_refuse_write(path)
     if RUNTIME["atomic_stack"]:
         frame = RUNTIME["atomic_stack"][-1]
         if path not in frame["files"]:
@@ -9286,6 +9786,11 @@ def _strata_module():
             raise OlaError(
                 f"strata verbs cannot find strata.py at {path} — "
                 f"set STRATA_HOME to the strata-db project")
+        # capsule mode: the call-time load is confined to the
+        # capsule and digest-checked at load time
+        # (REPAIR-INVENTORY-003, coverage path 4)
+        path = _capsule_calltime_path(
+            path, "the STRATA module (strata.py)")
         spec = importlib.util.spec_from_file_location("strata", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
@@ -9465,6 +9970,11 @@ def _replication_module():
         raise OlaError(
             f"strata anchor verbs cannot find replication.py at "
             f"{path} — set STRATA_HOME to the strata-db project")
+    # capsule mode: confined + digest-checked like path 4
+    # (REPAIR-INVENTORY-003, coverage path 5)
+    path = _capsule_calltime_path(
+        path, "the STRATA replication module "
+              "(bindings/replication.py)")
     spec = importlib.util.spec_from_file_location(
         "eri_strata_replication", path)
     mod = importlib.util.module_from_spec(spec)
@@ -14629,9 +15139,16 @@ def main():
     args = [a for a in args if a != "--receipts"]
     want_checked = "--checked" in args
     args = [a for a in args if a != "--checked"]
+    want_capsule = "--capsule" in args
+    args = [a for a in args if a != "--capsule"]
+    if want_capsule:
+        # REPAIR-INVENTORY-003: capsule mode is a checked run,
+        # rooted — the gate runs first, the capsule second,
+        # and every epoch after that is served from it
+        want_checked = True
     if not args:
         print("usage: eri3.py [check] <file.ola> [--receipts] "
-              "[--checked]")
+              "[--checked] [--capsule]")
         return 1
     path = args[0]
     RUNTIME["program_name"] = path
@@ -14698,12 +15215,53 @@ def main():
                       "establish the inventory by re-adding, or "
                       "re-pin deliberately")
                 return 1
+        cap = None
+        if want_capsule:
+            # REPAIR-INVENTORY-003 (§4.1.1–2): with the gate
+            # passed on the live trees, materialize the
+            # execution capsule from them and verify it
+            # before any use; from here on the checker, the
+            # parser, the bindings and the call-time loads
+            # are rooted in the capsule, never the live tree.
+            if use_vm:
+                print("✗ CAPSULE RUN REFUSED — "
+                      "CAPSULE_VM_REFUSED: capsule mode does "
+                      "not dispatch the bytecode VM (its loads "
+                      "do not pass through the rooted loader); "
+                      "run without --vm")
+                return 1
+            try:
+                cap = _capsule_setup(
+                    path, _lockdir, src,
+                    host_flags.get("module")
+                    or os.environ.get("ERI_HOST_MODULE"),
+                    host_flags.get("answers")
+                    or os.environ.get("ERI_HOST_ANSWERS"))
+            except OlaError as e:
+                print(f"✗ CAPSULE RUN REFUSED — {e}")
+                return 1
+            RUNTIME["capsule"] = cap
+            print(f"✓ capsule materialized + verified — "
+                  f"{len(cap['packages'])} package(s) under "
+                  f"{cap['root']}; every load of this run is "
+                  f"served from the capsule")
         import subprocess
         _eri4 = os.path.join(os.path.dirname(
             os.path.abspath(__file__)), "eri4.py")
+        _check_path = path
+        _check_env = None
+        if cap is not None:
+            # E2: the checker judges the capsule's entry, and
+            # its own module loads resolve into the capsule
+            # through the same loader (ERI_CAPSULE_MODE
+            # carries the std/ posture into the subprocess)
+            _check_path = cap["entry_path"]
+            _check_env = dict(os.environ)
+            _check_env["ERI_CAPSULE_MODE"] = "1"
         _proc = subprocess.run(
-            [sys.executable, _eri4, "check", path, "--json"],
-            capture_output=True, text=True)
+            [sys.executable, _eri4, "check", _check_path,
+             "--json"],
+            capture_output=True, text=True, env=_check_env)
         try:
             _verdict = json.loads(_proc.stdout)
         except ValueError:
@@ -14753,6 +15311,18 @@ def main():
               f"{_verdict.get('examples')} examples; the pass "
               "is sealed into this run's genesis")
     def write_receipts(receipt_list):
+        if RUNTIME.get("capsule") is not None \
+                and not _capsule_reverify(RUNTIME["capsule"]):
+            # §4.1.6: the capsule is re-verified whole
+            # before the seal; a capsule that no longer
+            # recomputes to its identity seals nothing
+            print("✗ CAPSULE SEAL REFUSED — "
+                  "CAPSULE_DIGEST_DISAGREES: the capsule no "
+                  "longer recomputes to the inventory digest "
+                  "it was verified under; no capsule receipt "
+                  "is sealed")
+            RUNTIME["capsule_seal_refused"] = True
+            return
         out = path + ".receipts.json"
         # testimony gets an author: the program's identity signs
         # the chain head, so the record can be attributed — and a
@@ -14804,6 +15374,8 @@ def main():
             os.remove(flag)
     if want_receipts:
         write_receipts(receipts)
+    if RUNTIME.get("capsule_seal_refused"):
+        return 1
     return 0
 
 if __name__ == "__main__":

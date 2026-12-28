@@ -1,5 +1,33 @@
 # Eri 2.9 — release notes
 
+**Eri 2.9.5 — 2026-12-27.** Adds the opt-in execution
+capsule (REPAIR-INVENTORY-003). A checked run's
+inventory gate proves which bytes were verified; it
+cannot by itself prove those are the bytes that
+later load — between the gate's recomputation and
+each load, the live tree can change (the windows
+REPAIR-INVENTORY-002 demonstrated, one of them
+traceless once the tree is restored). `eri run
+--capsule` closes the windows inside its threat
+model (eri-capsule-tm-1): the gate-verified trees
+are materialized into a content-addressed capsule
+and every epoch roots there — gate, checker,
+parser, bindings, and call-time loads — with
+writes into the capsule refused by name
+(CAPSULE_WRITE_REFUSED), call-time loads
+digest-checked at load time, and the whole capsule
+re-verified before the receipt seals. The receipt's
+bindings commit to the capsule's identity — the
+inventory digest the materialized bytes recompute
+to — beside the mode marker and the threat-model
+version. Capsule mode is opt-in and sits beside
+`--checked`; pre-capsule receipts are unchanged in
+meaning, and no claim is made for non-capsule runs.
+The distribution is 2.9.5 and the engine seals as
+2.9.5.
+
+---
+
 **Eri 2.9.4 — 2026-12-27.** Teaches the replayer the
 v1 signature profile (TESTIFY 002, repair F1). The
 earlier replayer verified every sidecar against the

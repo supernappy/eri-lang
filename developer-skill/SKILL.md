@@ -19,12 +19,19 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > links resolved inside the tree, and judgment-time
 > recomputation rides in the standalone verifier
 > (`--tree`) and the verifier agent's `binding_check` —
-> and this package, 2.9.4, teaches the replayer the v1
+> 2.9.4 taught the replayer the v1
 > signature profile: a sidecar is verified under the
 > profile its signature was made under, degenerate
 > signature material is refused by name under the
 > eri-strict-1 posture, and every replay verdict names
-> the profile it judged; the engine seals as 2.9.4). It is **ahead of the published `eri-lang` 2.8.2
+> the profile it judged — and this package, 2.9.5,
+> adds the opt-in execution capsule: `eri run
+> --capsule` serves every code load of a checked run,
+> at every epoch, from a verified materialization of
+> the gate-verified trees, with writes into the
+> capsule refused by name and the receipt's bindings
+> committing to the capsule's identity; the engine
+> seals as 2.9.5). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its
