@@ -138,6 +138,9 @@ CARRIED_STMTS = {
     "let", "settarget", "print", "check", "example", "return",
     "if", "while", "for", "fn", "expr", "shape",
     "grant", "budget", "retain", "atomic",
+    # WRITABILITY-006 item 1: loop control, compiled to jumps
+    # patched to the loop's own tick/exit points below.
+    "break", "continue",
 }
 CARRIED_EXPRS = {
     "num", "str", "bool", "list", "record", "shape_make", "var",
@@ -339,6 +342,13 @@ class _Compiler:
     def __init__(self):
         self.functions = []       # list of _Code (fn bodies)
         self.loop_seq = 0
+        # WRITABILITY-006 item 1: the stack of loops whose bodies
+        # are being compiled in the CURRENT _Code, innermost
+        # last; each entry collects the JUMP sites a break /
+        # continue in that body emitted, patched when the loop's
+        # exit / tick points are known. Saved and reset at every
+        # fn boundary — loop control belongs to its own function.
+        self.loop_stack = []
 
     def compile_program(self, program):
         main = _Code("<main>", [])
@@ -404,10 +414,22 @@ class _Compiler:
             top = len(code.instrs)
             self._expr(code, node[1])
             jf = code.emit("JUMP_IF_FALSE", None)
+            ctx = {"breaks": [], "continues": []}
+            self.loop_stack.append(ctx)
             self._block(code, node[2])
+            self.loop_stack.pop()
+            # continue lands on the tick, so a continued turn
+            # counts toward the loop's safety budget exactly as
+            # a completed one does (the interpreter counts both)
+            tick = len(code.instrs)
+            for at in ctx["continues"]:
+                code.patch(at, tick)
             code.emit("LOOP_TICK", lid)
             code.emit("JUMP", top)
-            code.patch(jf, len(code.instrs))
+            end = len(code.instrs)
+            code.patch(jf, end)
+            for at in ctx["breaks"]:
+                code.patch(at, end)
         elif kind == "for":
             lid = self._loop_id()
             self._expr(code, node[2])
@@ -415,16 +437,46 @@ class _Compiler:
             top = len(code.instrs)
             nxt = code.emit("FOR_NEXT", [lid, None])
             code.emit("STORE_LOCAL", node[1])
+            ctx = {"breaks": [], "continues": []}
+            self.loop_stack.append(ctx)
             self._block(code, node[3])
+            self.loop_stack.pop()
+            tick = len(code.instrs)
+            for at in ctx["continues"]:
+                code.patch(at, tick)
             code.emit("LOOP_TICK", lid)
             code.emit("JUMP", top)
-            code.instrs[nxt][1][1] = len(code.instrs)
+            end = len(code.instrs)
+            code.instrs[nxt][1][1] = end
+            for at in ctx["breaks"]:
+                code.patch(at, end)
+        elif kind == "break":
+            if not self.loop_stack:
+                raise VMRefusal("'break'",
+                                "loop control outside a loop in "
+                                "its own function — the parser "
+                                "never emits this; refused by name "
+                                "rather than compiled (SPEC §19)")
+            at = code.emit("JUMP", None)
+            self.loop_stack[-1]["breaks"].append(at)
+        elif kind == "continue":
+            if not self.loop_stack:
+                raise VMRefusal("'continue'",
+                                "loop control outside a loop in "
+                                "its own function — the parser "
+                                "never emits this; refused by name "
+                                "rather than compiled (SPEC §19)")
+            at = code.emit("JUMP", None)
+            self.loop_stack[-1]["continues"].append(at)
         elif kind == "fn":
             sub = _Code(node[1], list(node[2]))
             sub.requires = node[3]
             sub.ensures = node[4]
             self.functions.append(sub)
+            save_stack = self.loop_stack
+            self.loop_stack = []
             self._block(sub, node[5])
+            self.loop_stack = save_stack
             sub.emit("LOAD_CONST", None)
             sub.emit("RETURN")
             code.emit("MAKE_FUNCTION", len(self.functions) - 1)
@@ -637,11 +689,15 @@ def _call_vm_function(fn, args):
     ensures vow."""
     if len(args) != len(fn.params):
         raise OlaError(f"{fn.name}() takes {len(fn.params)} arguments, "
-                       f"got {len(args)}")
+                       f"got {len(args)}"
+                       + eri3._arity_teaching(fn, args))
     eri3._enter_call()
+    stack = eri3.RUNTIME.setdefault("fn_stack", [])
+    stack.append(fn.name)
     try:
         return _call_vm_function_body(fn, args)
     finally:
+        stack.pop()
         eri3._exit_call()
 
 
@@ -743,7 +799,18 @@ def _exec_loop(frame):
             try:
                 push(env_vars[arg])
             except KeyError:
-                push(env.get(arg))
+                try:
+                    push(env.get(arg))
+                except eri3.OlaError:
+                    # WRITABILITY-006 item 6: the absence
+                    # literal, resolved exactly as the
+                    # interpreter resolves it (eri3.eval_expr):
+                    # an unbound 'nothing' is the absent value;
+                    # any other unbound name keeps its fault.
+                    if arg == "nothing":
+                        push(None)
+                    else:
+                        raise
         elif op == "STORE_LOCAL":
             env_vars[arg] = pop()
         elif op == "ASSIGN_NAME":
@@ -1168,7 +1235,7 @@ def run_source_vm(src, mode="run", base_dir="."):
     eri3.RUNTIME.update({
         "mode": mode, "grants": set(), "checks": 0,
         "examples": 0, "ledger": [], "receipts": [],
-        "chain": "GENESIS", "chain_len": 0,
+        "chain": "GENESIS", "chain_len": 0, "fn_stack": [],
         "retention": None, "seg": None, "seg_blocked": None,
         "serving": False, "budgets": {},
         "spent": {"money": 0, "net": 0, "files": 0,

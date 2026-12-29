@@ -945,6 +945,12 @@ class _TensorAudit:
         inside e, whether or not e's own shape is known."""
         kind = e[0]
         if kind == "var":
+            if e[1] == "nothing" and e[1] not in env:
+                # WRITABILITY-006 item 6: an unbound 'nothing'
+                # is the absence literal, whose shape is the
+                # 'nothing' shape (eri3._shape_of agrees); a
+                # bound 'nothing' keeps its variable's shape.
+                return "nothing"
             return env.get(e[1])
         if kind in ("num", "str", "bool"):
             return None
@@ -3120,6 +3126,14 @@ def static_check(program, host_manifest=None, host_src=None,
     seen = set()
     for name, in_ensures in scan.refs:
         if name in scan.defined:
+            continue
+        if name == "nothing":
+            # WRITABILITY-006 item 6: the absence literal. A
+            # reference to 'nothing' is always satisfied — the
+            # variable when one is bound (then it is in
+            # scan.defined anyway), the literal when none is.
+            # The runtime resolves it the same way (eri3's
+            # eval_expr), so check and run agree.
             continue
         if name == "result" and in_ensures:
             continue

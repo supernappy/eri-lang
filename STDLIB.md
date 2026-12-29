@@ -58,7 +58,10 @@ Grown in v2.1: `index_of(s, sub)` (first index, or -1; an empty
 `pad_right(s, width, ch)` · `trim_left(s)` · `trim_right(s)` ·
 `lines(s)` (split on `"\n"` — a trailing newline leaves a final
 empty line, and `lines("")` is one empty line, exactly the
-`split` builtin's answers) · `words(s)` (split on runs of
+`split` builtin's answers) · `split(s, sep)` (WRITABILITY-006
+candidate: the separator split as a module function — literal
+separator, empty fields kept, an empty separator refused by
+its `requires len(sep) > 0` vow) · `words(s)` (split on runs of
 space/tab/newline, no empty words) · `slug(s)` (lowercased;
 every run of characters outside `a–z 0–9` becomes one `-`, with
 no leading or trailing `-` — an apostrophe is a separator, so

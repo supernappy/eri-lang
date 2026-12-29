@@ -2856,3 +2856,58 @@ rebuilt exactly (identical verdicts; 0.406s against the
 battery's recorded 55.567s on the same shape), scoped/
 unscoped agreement on the snapshot corpus, and the disk
 cache measured cold vs warm with a tamper control.
+
+## 25. WRITABILITY-006 candidate forms (CANDIDATE — not a shipped section)
+
+Owner's rulings of 2026-12-28 on the writability-006 acceptance
+list, implemented in the writability-006 candidate tree only.
+Nothing in this section describes a shipped release.
+
+- **Loop control (item 1).** `break` and `continue` are real
+  statements: `break` exits the innermost enclosing loop,
+  `continue` skips to its next turn (a continued turn counts
+  toward the loop safety budget, as a completed one does).
+  Both are CONTEXTUAL keywords: the claim is only a bare
+  `break` / `continue` in statement position inside a loop
+  body. Every other use of the words — a `let` name, a read,
+  an index, a call — is an ordinary name, exactly as before,
+  so existing programs that use them as variables are
+  unaffected. A function boundary resets the claim: inside an
+  `fn` (or lambda, example, or parallel branch) body, the
+  words are ordinary names again, and an unbound one faults
+  `undefined name 'break'` — loop control belongs to the loop
+  in its own function. Inside `atomic`, the signals propagate
+  like `return` (no rollback, no commit receipt — the standing
+  treatment of control signals there).
+- **Single-quoted text (item 2).** `'...'` is a text literal
+  of any length, tokenized exactly as `"..."` (same escapes).
+  Sugar only: the canonical hand is double-quoted (§11
+  renderings — unparse and every sealed or measured form —
+  emit `"..."` only). Purely additive: `'` could not appear
+  as code in any earlier program.
+- **The absence literal (item 6).** `nothing` is spellable.
+  An unbound use of the name `nothing` IS the absent value;
+  a bound use is the variable (the name resolves first — the
+  contextual rule, judged at the moment of use, so a use
+  before a later `let nothing` in the same body reads the
+  literal). The value prints as `nothing`, its shape is the
+  `nothing` shape, `type_of` returns `nothing`, and it is
+  equal only to itself — never to `false`, `0`, `""` or `[]`,
+  which truthiness alone could not say. `null` remains
+  refused (`undefined name 'null'`). Assigning to an unbound
+  `nothing` faults as assigning to any undefined name.
+- **text.split (item 7).** `std/text` gains `split(s, sep)`:
+  a literal separator (never a pattern), empty fields kept
+  (leading, inner and trailing), and an empty separator
+  refused by the function's `requires len(sep) > 0` vow —
+  `VOW BROKEN in text__split(): requires failed — …`. The
+  module's own `replace` and `lines` ride on it.
+- **Refused, unchanged (items 3 and 4).** Tuple literals and
+  unpacking, and record method-call sugar, were refused by
+  the same rulings and are NOT implemented: `(10, 2)` still
+  faults at the comma, `for (a, b)` still faults at the name,
+  and `totals.has_key(name)` still faults `cannot read index
+  has_key here`. Item 5 (`//`) is not in this candidate: it
+  ships separately as 2.10.2, and this candidate's base
+  (2.10.1) still faults it by name; a rebase onto 2.10.2 is
+  owed when that ship lands.

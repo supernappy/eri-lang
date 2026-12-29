@@ -15090,6 +15090,11 @@ class CGen:
                 return f"g_{name}"
             if name in self.fns:
                 return f"__fn_value({self._fn_index[name]})"
+            # WRITABILITY-006 item 6: the borrowed form of the
+            # absence literal is the value itself (compare the
+            # owned form in expr()).
+            if name == "nothing":
+                return "mk_nothing()"
             # borrowed form of the undefined-name poison: the
             # call dies at the read, so no count protocol is
             # ever reached
@@ -15226,10 +15231,19 @@ class CGen:
                 # Function object, one immortal object per
                 # function (saturated count, so no __own)
                 return f"__fn_value({self._fn_index[name]})"
-            # Note: bare `nothing` is NOT a literal in Ola — the
-            # interpreter rejects it as an undefined name (nothing is
-            # a value that arises, e.g. from a fallthrough return).
-            # The interpreter resolves names DYNAMICALLY: the fault
+            # WRITABILITY-006 item 6: an unbound `nothing` IS
+            # the absence literal — the interpreter resolves the
+            # name first and an unbound use means the value (see
+            # eri3.eval_expr), so the native form is the value
+            # itself. A bound `nothing` never reaches here: it
+            # was found in scope / globals / fns above, exactly
+            # the contextual rule. (`null` stays refused: it
+            # falls through to the poison below.)
+            if name == "nothing":
+                return "mk_nothing()"
+            # Note: any OTHER bare name here is not a literal in
+            # Ola — the interpreter rejects it as an undefined
+            # name. The interpreter resolves names DYNAMICALLY: the fault
             # lands at the read, at run time, with the chain holding
             # what the run sealed before it. The poison call carries
             # exactly that judgement (BETTER W1a): compiled code dies
@@ -15705,6 +15719,14 @@ class CGen:
                     lambda codes: f"{helper}("
                                   + ", ".join(f"__force_o({c})"
                                               for c in codes) + ")")
+            if name == "nothing":
+                # WRITABILITY-006 item 6: calling the absence
+                # literal. The interpreter evaluates the callee
+                # (the value), then the arguments, then faults
+                # 'nothing is not callable' — the value-call
+                # machinery carries exactly that, in that order.
+                return self._dyn_call(("var", "nothing"), args,
+                                      scope)
             if name not in _ERI3_BUILTINS:
                 # not a function, not a variable, not any
                 # builtin the interpreter knows: the interpreter
@@ -16231,6 +16253,15 @@ class CGen:
                 for x in s[3]:
                     out += self.stmt(x, ind + 1, scope, fn_ctx)
             out.append(f"{pad}}}")
+        elif kind == "break":
+            # WRITABILITY-006 item 1: the native loops are C
+            # loops (while / for with the advance in the header),
+            # so loop control is the C statement itself — a
+            # continue in the for form still runs the header's
+            # advance, the interpreter's next turn.
+            out.append(f"{pad}break;")
+        elif kind == "continue":
+            out.append(f"{pad}continue;")
         elif kind == "while":
             out.append(f"{pad}while ({self._cond(s[1], scope)}) {{")
             for x in s[2]:

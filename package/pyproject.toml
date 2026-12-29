@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eri-lang"
-version = "2.10.2"
+version = "2.10.3"
 description = "Eri — a programming language for the AI era: vows, grants, examples, and sealed receipt testimony in every program. (Formerly named Ola; renamed 2026-12-21.)"
 readme = "README.md"
 license = { file = "LICENSE" }

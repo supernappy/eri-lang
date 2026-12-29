@@ -5545,6 +5545,62 @@ class Gen:
         # recursive call can never clobber a caller's pending operands.
         self._temp_scopes = []
         self._scope_seq = 0
+        # WRITABILITY-006 item 6: name frames for the absence
+        # literal. Each frame is one Eri function scope (the
+        # program body, or one fn body): {"bound": names bound
+        # SO FAR in compile order, "anywhere": names the body
+        # binds anywhere in its own statements}. A ('var',
+        # 'nothing') use compiles to the JS identifier when a
+        # binding can be in force at the use (bound already in
+        # this body, or bound anywhere in an enclosing body —
+        # a closure reads it when called), and to null (the
+        # literal) otherwise — the interpreter's rule, resolved
+        # at the moment of use. See expr()'s "var" case.
+        self._name_frames = []
+
+    def _body_binds(self, stmts):
+        """Names a statement list binds in its OWN scope:
+        let / letmulti / fn names and for-vars, descending into
+        if / loop / atomic / example / module bodies but NOT
+        into nested fn bodies (their bindings are their own)."""
+        names = set()
+        def walk(ss):
+            for s in ss:
+                if not isinstance(s, tuple) or not s:
+                    continue
+                k = s[0]
+                if k == "let":
+                    names.add(s[1])
+                elif k == "letmulti":
+                    names.update(s[1])
+                elif k == "fn":
+                    names.add(s[1])
+                elif k == "for":
+                    names.add(s[1])
+                    walk(s[3])
+                elif k == "while":
+                    walk(s[2])
+                elif k == "if":
+                    walk(s[2])
+                    if s[3]:
+                        walk(s[3])
+                elif k == "atomic":
+                    walk(s[1])
+                elif k == "example":
+                    walk(s[2])
+                elif k == "module":
+                    walk(s[3])
+        walk(stmts)
+        return names
+
+    def _push_name_frame(self, stmts, params=()):
+        self._name_frames.append({
+            "bound": set(params),
+            "anywhere": self._body_binds(stmts) | set(params),
+        })
+
+    def _pop_name_frame(self):
+        self._name_frames.pop()
 
     def _push_scope(self):
         self._scope_seq += 1
@@ -6084,6 +6140,21 @@ class Gen:
         if kind == "bool":
             return "true" if e[1] else "false"
         if kind == "var":
+            if e[1] == "nothing" and e[1] not in rename \
+                    and self._name_frames:
+                # WRITABILITY-006 item 6: the absence literal.
+                # Bound already in this body, or bound anywhere
+                # in an enclosing body (a closure's read happens
+                # at call time): the variable. Otherwise the
+                # literal — including a use that precedes this
+                # body's own later binding, which the interpreter
+                # also reads as the literal at that moment.
+                cur = self._name_frames[-1]
+                if "nothing" in cur["bound"] or any(
+                        "nothing" in f["anywhere"]
+                        for f in self._name_frames[:-1]):
+                    return "nothing"
+                return "null"
             return rename.get(e[1], e[1])
         if kind == "list":
             return "[" + ", ".join(self.expr(x, rename) for x in e[1]) + "]"
@@ -6333,6 +6404,8 @@ class Gen:
                        f"{{ {', '.join(parts)} }});")
         elif kind == "let":
             out.append(f"{pad}let {s[1]} = {self.expr(s[2])};")
+            if self._name_frames:
+                self._name_frames[-1]["bound"].add(s[1])
         elif kind == "settarget":
             if s[1][0] == "index":
                 # the interpreter evaluates the value first,
@@ -6496,9 +6569,17 @@ class Gen:
             else:
                 out.append(f"{pad}for (let {s[1]} of "
                            f"({self.expr(s[2])})) {{")
+            if self._name_frames:
+                self._name_frames[-1]["bound"].add(s[1])
             for x in s[3]:
                 out += self.stmt(x, ind + 1, fn_ctx)
             out.append(f"{pad}}}")
+        elif kind == "break":
+            # WRITABILITY-006 item 1: JS loops are real loops on
+            # both codegen paths, so loop control is native.
+            out.append(f"{pad}break;")
+        elif kind == "continue":
+            out.append(f"{pad}continue;")
         elif kind == "module":
             # Imported module (v1.8): its definitions are emitted
             # here, then its examples run UNCONDITIONALLY — a module
@@ -6525,7 +6606,10 @@ class Gen:
         elif kind == "fn":
             name, params, req, ens, body = s[1], s[2], s[3], s[4], s[5]
             kw = "" if self.sync else "async "
+            if self._name_frames:
+                self._name_frames[-1]["bound"].add(name)
             scope = self._push_scope()
+            self._push_name_frame(body, params)
             out.append(f"{pad}{kw}function {name}({', '.join(params)}) {{")
             if req is not None:
                 given = " + \", \" + ".join(
@@ -6570,6 +6654,7 @@ class Gen:
             out.insert(2, f"{pad}  try {{")
             out.append(f"{pad}  }} finally {{ __exitCall(); }}")
             self._pop_scope()
+            self._pop_name_frame()
             out.append(f"{pad}}}")
         else:
             raise ValueError(f"cannot compile statement {s!r}")
@@ -6694,9 +6779,11 @@ class Gen:
                  '  __sealGenesis();',
                  '  __receipt("run", "program started");']
         scope = self._push_scope()
+        self._push_name_frame(program)
         body = []
         for s in program:
             body += self.stmt(s, 1, None)
+        self._pop_name_frame()
         self._pop_scope()
         decl = self._temp_decl(scope)
         if decl:

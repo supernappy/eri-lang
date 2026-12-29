@@ -64,6 +64,25 @@ def tokenize(src):
             if j >= len(src):
                 raise OlaError(f"line {line}: unterminated string")
             toks.append(Token("STRING", "".join(buf), line)); i = j + 1
+        elif c == "'":
+            # WRITABILITY-006 item 2: single-quoted text, accepted
+            # as sugar (owner's ruling, 2026-12-28). A single-quoted
+            # literal is a text of any length, tokenized exactly as
+            # the double-quoted form (same escapes); the canonical
+            # hand is double-quoted — unparse and every sealed or
+            # measured rendering emit "..." only. Purely additive:
+            # "'" could not appear as code in any earlier program
+            # (it faulted here), so no existing program changes.
+            j = i + 1; buf = []
+            while j < len(src) and src[j] != "'":
+                if src[j] == "\\" and j + 1 < len(src):
+                    esc = {"n": "\n", "t": "\t", "'": "'", "\\": "\\"}
+                    buf.append(esc.get(src[j + 1], src[j + 1])); j += 2
+                else:
+                    buf.append(src[j]); j += 1
+            if j >= len(src):
+                raise OlaError(f"line {line}: unterminated string")
+            toks.append(Token("STRING", "".join(buf), line)); i = j + 1
         elif c.isdigit():
             j = i
             while j < len(src) and (src[j].isdigit() or src[j] == "."):
@@ -95,6 +114,13 @@ class Parser:
         # importing file is parsed, so `Deal{...}` parses as a shape
         # construction even when Deal lives in another file
         self.shape_names = set(known_shapes or ())
+        # WRITABILITY-006 item 1: loop nesting at the point being
+        # parsed, for the contextual break/continue claim in
+        # parse_stmt. Incremented around while/for bodies, reset
+        # to 0 around fn/lambda/example/branch bodies (a function
+        # boundary always resets it: loop control belongs to the
+        # loop in its own function, never to an outer one).
+        self.loop_depth = 0
 
     def peek(self, ahead=0):
         return self.toks[min(self.pos + ahead, len(self.toks) - 1)]
@@ -386,7 +412,13 @@ class Parser:
             if name.kind not in ("STRING", "IDENT"):
                 raise OlaError(f"line {name.line}: expected an example name")
             self.skip_newlines()
-            return ("example", name.value, self.parse_block())
+            save_depth = self.loop_depth
+            self.loop_depth = 0
+            try:
+                ex_body = self.parse_block()
+            finally:
+                self.loop_depth = save_depth
+            return ("example", name.value, ex_body)
         if self.at_kw("return"):
             self.next()
             if self.peek().kind == "NEWLINE" or self.at_op(";", "}"):
@@ -416,7 +448,11 @@ class Parser:
             self.next()
             cond = self.parse_expr()
             self.skip_newlines()
-            body = self.parse_block()
+            self.loop_depth += 1
+            try:
+                body = self.parse_block()
+            finally:
+                self.loop_depth -= 1
             return ("while", cond, body)
         if self.at_kw("for"):
             self.next()
@@ -428,7 +464,11 @@ class Parser:
             self.next()
             iterable = self.parse_expr()
             self.skip_newlines()
-            body = self.parse_block()
+            self.loop_depth += 1
+            try:
+                body = self.parse_block()
+            finally:
+                self.loop_depth -= 1
             return ("for", var.value, iterable, body)
         if self.at_kw("fn"):
             self.next()
@@ -457,8 +497,29 @@ class Parser:
                 self.next()
                 ensures = self.parse_expr()
             self.skip_newlines()
-            body = self.parse_block()
+            save_depth = self.loop_depth
+            self.loop_depth = 0
+            try:
+                body = self.parse_block()
+            finally:
+                self.loop_depth = save_depth
             return ("fn", name.value, params, requires, ensures, body)
+        if self.peek().kind == "IDENT" \
+                and self.peek().value in ("break", "continue") \
+                and self.loop_depth > 0 \
+                and (self.peek(1).kind in ("NEWLINE", "EOF")
+                     or (self.peek(1).kind == "OP"
+                         and self.peek(1).value in (";", "}"))):
+            # WRITABILITY-006 item 1: break / continue as real loop
+            # statements (owner's ruling, 2026-12-28). Contextual
+            # keywords: the claim is only a bare break/continue in
+            # statement position inside a loop body — every other
+            # use of the words (a let's name, a read, an index, a
+            # call) parses exactly as before, so programs that use
+            # them as variable names keep working. Outside a loop
+            # the words stay ordinary names (an unbound one faults
+            # 'undefined name', as before).
+            return (self.next().value,)
         lv = self.try_lvalue()
         if lv is not None:
             return ("settarget", lv[0], lv[1])
@@ -655,7 +716,12 @@ class Parser:
                         f"line {b.line}: a parallel block holds "
                         f"only 'branch' blocks — got {b.value!r}")
                 self.skip_newlines()
-                branches.append(self.parse_block())
+                save_depth = self.loop_depth
+                self.loop_depth = 0
+                try:
+                    branches.append(self.parse_block())
+                finally:
+                    self.loop_depth = save_depth
                 self.skip_seps()
             self.expect_op("}")
             if not branches:
@@ -680,7 +746,12 @@ class Parser:
                     break
             self.expect_op(")")
             self.skip_newlines()
-            body = self.parse_block()
+            save_depth = self.loop_depth
+            self.loop_depth = 0
+            try:
+                body = self.parse_block()
+            finally:
+                self.loop_depth = save_depth
             return ("lambda", params, body)
         if t.kind == "NUMBER":
             return ("num", t.value)
@@ -2273,6 +2344,17 @@ class ReturnSignal(Exception):
     def __init__(self, value):
         self.value = value
 
+class BreakSignal(Exception):
+    """WRITABILITY-006 item 1: 'break' leaving the innermost
+    loop. Raised only by the ("break",) statement, which the
+    parser emits only inside a loop body in the same function —
+    so the signal is always caught by that loop's executor and
+    can never cross a function boundary."""
+
+class ContinueSignal(Exception):
+    """WRITABILITY-006 item 1: 'continue' skipping to the
+    innermost loop's next turn. Same containment as BreakSignal."""
+
 class Env:
     def __init__(self, parent=None):
         self.vars, self.parent = {}, parent
@@ -2282,7 +2364,8 @@ class Env:
             if name in env.vars:
                 return env.vars[name]
             env = env.parent
-        raise OlaError(f"undefined name {name!r}")
+        raise OlaError(f"undefined name {name!r}"
+                       + _member_teaching(name))
     def has(self, name):
         try:
             self.get(name); return True
@@ -2405,7 +2488,7 @@ class Function:
         self.body, self.env = body, env
 
 RUNTIME = {"grants": set(), "mode": "run", "checks": 0, "examples": 0,
-           "ledger": [], "receipts": [], "chain": "GENESIS",
+           "ledger": [], "receipts": [], "chain": "GENESIS", "fn_stack": [],
            "budgets": {},
            "spent": {"money": 0, "net": 0, "files": 0, "tensor": 0,
                      "serve": 0},
@@ -2623,7 +2706,7 @@ def receipt(kind, detail, data=None):
 # leg is required to verify any other entry), and a non-Eri
 # producer can emit the same leg — it is the receipt
 # standard's authority block (see standard/ERI-RECEIPTS-1.md).
-ERI_VERSION = "2.10.2"
+ERI_VERSION = "2.10.3"
 
 _CEIL_SENTINELS = {
     "hand_root": "ERI-CEIL-HAND-ROOT",
@@ -15401,6 +15484,93 @@ if sys.getrecursionlimit() < 20000:
     sys.setrecursionlimit(20000)
 
 
+# WRITABILITY-008 lever 1 — teaching refusals. When the language
+# refuses an unknown member of a std module, or a call whose shape
+# confuses two determinate pairings, the refusal message grows a
+# fixed teaching suffix naming the nearest real member or the
+# correct pairing. The tables are FIXED, written from the
+# 005–007 writability census and the skill card's rosters — never
+# fuzzy matching: a name not in the table earns no suffix, and
+# acceptance never changes (the same program refuses under the
+# same fault name; only the message text grows).
+_MEMBER_TEACHING = {
+    ("text", "is_digit"):
+        " — there is no text.is_digit: a character is a digit "
+        "when ord(c) >= ord(\"0\") and ord(c) <= ord(\"9\")",
+    ("text", "is_letter"):
+        " — there is no text.is_letter: a character is a letter "
+        "when ord(c) is in 65..90 or 97..122",
+    ("text", "to_number"):
+        " — there is no text.to_number: text.parse_int(s) reads "
+        "a whole number from a text",
+    ("lists", "max"):
+        " — there is no lists.max: math.max(a, b) takes the "
+        "bigger of two numbers; lists.max_by(xs, key) takes the "
+        "biggest element of a list by its key",
+}
+
+# Arity pairings keyed by the refused function's own name: the
+# sort family's three shapes and text.split's module form.
+_ARITY_TEACHING_BY_NAME = {
+    "lists__sort":
+        " — lists.sort takes only the list: a two-argument "
+        "comparator goes to lists.sort_with(xs, cmp), a "
+        "one-argument key to lists.sort_by(xs, key)",
+    "lists__sort_by":
+        " — lists.sort_by takes (xs, key): a one-argument key "
+        "function — a two-argument comparator goes to "
+        "lists.sort_with(xs, cmp)",
+    "lists__sort_with":
+        " — lists.sort_with takes (xs, cmp): a two-argument "
+        "comparator — a one-argument key function goes to "
+        "lists.sort_by(xs, key)",
+    "text__split":
+        " — text.split takes (s, sep), the text first and the "
+        "separator second: the module form — there is no "
+        "method form",
+}
+
+# Arity pairings keyed by the CALLING function's name: sort_by /
+# sort_with invoke the handed function themselves, so the fault
+# lands on that function while the frame that explains it is the
+# caller's.
+_ARITY_TEACHING_BY_CALLER = {
+    "lists__sort_by":
+        " — lists.sort_by calls its function with one argument "
+        "(the element): it wants a key function — a two-argument "
+        "comparator goes to lists.sort_with(xs, cmp)",
+    "lists__sort_with":
+        " — lists.sort_with calls its function with two "
+        "arguments (a, b): it wants a comparator — a one-argument "
+        "key function goes to lists.sort_by(xs, key)",
+}
+
+
+def _member_teaching(name):
+    """The teaching suffix for an undefined name, or ''. Only a
+    '<module>__<member>' name for a pair in the fixed table earns
+    one; every other undefined name refuses in the original
+    words."""
+    if "__" not in name:
+        return ""
+    module, _, member = name.partition("__")
+    return _MEMBER_TEACHING.get((module, member), "")
+
+
+def _arity_teaching(fn, args):
+    """The teaching suffix for an arity fault, or ''. Keyed
+    first on the refused function's own name, then on the
+    function whose body made the call (the top of the call
+    stack) — both fixed tables, both determinate."""
+    suffix = _ARITY_TEACHING_BY_NAME.get(fn.name)
+    if suffix:
+        return suffix
+    stack = RUNTIME.get("fn_stack") or []
+    if stack:
+        return _ARITY_TEACHING_BY_CALLER.get(stack[-1], "")
+    return ""
+
+
 def _enter_call():
     d = RUNTIME.get("call_depth", 0) + 1
     if d > CALL_DEPTH_LIMIT:
@@ -15415,11 +15585,18 @@ def _exit_call():
 def call_function(fn, args):
     if len(args) != len(fn.params):
         raise OlaError(f"{fn.name}() takes {len(fn.params)} arguments, "
-                       f"got {len(args)}")
+                       f"got {len(args)}" + _arity_teaching(fn, args))
     _enter_call()
+    # WRITABILITY-008 lever 1: the call stack exists so an arity
+    # fault can name the frame that explains it (the sort_by /
+    # sort_with pairings). Bookkeeping only — pushes and pops are
+    # balanced by the finally, and nothing else reads the stack.
+    stack = RUNTIME.setdefault("fn_stack", [])
+    stack.append(fn.name)
     try:
         return _call_function_body(fn, args)
     finally:
+        stack.pop()
         _exit_call()
 
 
@@ -15629,7 +15806,21 @@ def eval_expr(node, env):
         data = {k: eval_expr(v, env) for k, v in node[2]}
         return _make_shape(node[1], data, env)
     if kind == "var":
-        return env.get(node[1])
+        try:
+            return env.get(node[1])
+        except OlaError:
+            # WRITABILITY-006 item 6: the spellable absence
+            # literal. An unbound 'nothing' IS the absent value
+            # (owner's ruling, 2026-12-28; 'null' stays refused —
+            # it falls through to the fault). A bound 'nothing'
+            # is an ordinary variable and wins, exactly as a
+            # contextual keyword requires: the name resolves
+            # first, the literal is what an unbound use means.
+            # Equality already keeps the value distinct: None is
+            # == only to itself, never to false, 0, "" or [].
+            if node[1] == "nothing":
+                return None
+            raise
     if kind == "index":
         # indexing is an observation: a lazy container renders,
         # a lazy index renders, and a lazy sequence renders its
@@ -16043,6 +16234,10 @@ def exec_stmt(node, env):
             _exec_nested(node[2], env)
     elif kind == "expr":
         eval_expr(node[1], env)
+    elif kind == "break":
+        raise BreakSignal()
+    elif kind == "continue":
+        raise ContinueSignal()
     elif kind == "return":
         raise ReturnSignal(eval_expr(node[1], env) if node[1] is not None else None)
     elif kind == "if":
@@ -16053,7 +16248,12 @@ def exec_stmt(node, env):
     elif kind == "while":
         n = 0
         while truthy(eval_expr(node[1], env)):
-            _exec_nested(node[2], env)
+            try:
+                _exec_nested(node[2], env)
+            except ContinueSignal:
+                pass
+            except BreakSignal:
+                break
             n += 1
             if n > MAX_LOOP:
                 raise OlaError("loop ran too long (safety stop)")
@@ -16070,7 +16270,12 @@ def exec_stmt(node, env):
         n = 0
         for item in iterable:
             env.set_local(node[1], item)
-            _exec_nested(node[3], env)
+            try:
+                _exec_nested(node[3], env)
+            except ContinueSignal:
+                pass
+            except BreakSignal:
+                break
             n += 1
             if n > MAX_LOOP:
                 raise OlaError("loop ran too long (safety stop)")
@@ -16114,7 +16319,7 @@ def run_source(src, mode="run", base_dir="."):
     RUNTIME.update({"mode": mode, "grants": set(), "checks": 0,
                     "examples": 0, "ledger": [], "receipts": [],
                     "out_hash": None, "out_bytes": 0, "out_lines": 0,
-                    "chain": "GENESIS", "chain_len": 0,
+                    "chain": "GENESIS", "chain_len": 0, "fn_stack": [],
                     "retention": None, "seg": None,
                     "seg_blocked": None,
                     "serving": False, "budgets": {},

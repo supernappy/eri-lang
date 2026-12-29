@@ -41,6 +41,32 @@ built so that machine-written code can be *believed*.
 > programs against the bare language's
 > 1.272x / 1.224x on the same ruler — the
 > tool's numbers, not the bare language's.
+> The 2.10.3 distribution
+> (2026-12-28) adds the forms AI writers
+> reach for (WRITABILITY-006 and
+> WRITABILITY-008, on the owner's
+> acceptance rulings): break and continue
+> as contextual keywords — ordinary names
+> outside loop bodies — single-quoted text
+> literals as sugar for the double-quoted
+> canonical hand, the spellable absence
+> literal nothing (tested specifically
+> with == nothing; null still refused by
+> name), and text.split(s, sep) as a
+> standard-library function. Tuples and
+> record method sugar stay refused, by
+> the same rulings. Refusal messages now
+> teach: an unknown standard member, or a
+> mispairing of the sort family or of
+> text.split, refuses under the same fault
+> name as before with the nearest real
+> form named — acceptance unchanged, only
+> the message grows. And text.join(parts,
+> sep) and text.parse_int(s) join the text
+> module — parse_int strict: an optional
+> leading minus, then digits only,
+> anything else refused by name before
+> the walk.
 > The 2.10.1 distribution
 > (2026-12-27) composes the two capsule
 > repairs onto 2.10.0. Capsule
@@ -98,7 +124,7 @@ built so that machine-written code can be *believed*.
 > The 2.9.9 declaration hardening, the 2.9.8
 > resolver repair, and the 2.9.7 capsule
 > authentication are carried unchanged.
-The engine seals as 2.10.2, and every chain still
+The engine seals as 2.10.3, and every chain still
 verifies and replays on its own record.
 
 Eri was named **Ola** until 2026-12-21. One rule from the

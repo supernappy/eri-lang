@@ -1,5 +1,57 @@
 # Eri 2.9 — release notes
 
+**Eri 2.10.3 — 2026-12-28.** Adds the
+forms AI writers reach for, on the
+shipped 2.10.2 line (WRITABILITY-006's
+acceptance list, ruled in full by the
+owner 2026-12-28, and WRITABILITY-008's
+two levers). Break and continue are
+contextual keywords — they remain
+ordinary names outside loop bodies —
+single-quoted text literals are sugar
+for the double-quoted canonical hand,
+nothing is the spellable absence
+literal (tested specifically with
+== nothing, distinct from false, 0,
+the empty text and the empty list;
+null stays refused by name), and
+text.split(s, sep) is a
+standard-library function. Tuples and
+record method sugar stay refused, by
+the same rulings. The refusal messages
+teach (WRITABILITY-008 lever 1): an
+unknown standard member, or a
+mispairing of the sort family
+(lists.sort / lists.sort_by /
+lists.sort_with) or of text.split,
+refuses under the same fault name as
+before, with the nearest real form
+named in the message — acceptance is
+unchanged, only the message grows;
+the gates differential against the
+candidate line is 91 probes, 0 differ
+on acceptance. And the reached-for
+members are real (lever 2):
+text.join(parts, sep) and
+text.parse_int(s) join the text
+module — parse_int strict: an optional
+leading minus, then digits only,
+anything else refused by name before
+the walk. The bench standing the
+release carries: WRITABILITY-007
+BEHIND for the third consecutive run
+(seat A 16/20 first-try, 17/20 within
+bound; seat B 14/20, 15/20), and
+WRITABILITY-008 seat A 15/20, 17/20
+BEHIND with seat B unscored (a warm-up
+gate failure on an invented member);
+the teaching refusal converted its
+target shape at n=1. Proofs on the
+release tree: prove_parity holds,
+prove_292_fixes 35/35, prove_package
+11/11 on the owner's Mac; engine seals
+as 2.10.3.
+
 **Eri 2.10.2 — 2026-12-28.** Ships the
 canonicalizer as a tool and adds floor
 division `//`, on the shipped 2.10.1 line

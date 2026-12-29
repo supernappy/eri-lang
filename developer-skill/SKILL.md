@@ -130,7 +130,32 @@ description: Write, check, run, and verify programs in Eri (ẹ̀rí), the testi
 > canonical hand without changing program
 > outputs, its transforms shape-checked
 > and every firing logged; the engine
-> seals as 2.10.2). It is **ahead of the published `eri-lang` 2.8.2
+> seals as 2.10.2 — 2.10.3
+> (WRITABILITY-006 and WRITABILITY-008,
+> on the owner's acceptance rulings)
+> adds the forms AI writers reach for:
+> break and continue as contextual
+> keywords — ordinary names outside loop
+> bodies — single-quoted text literals
+> as sugar for the double-quoted
+> canonical hand, the spellable absence
+> literal nothing (tested specifically
+> with == nothing; null still refused by
+> name), and text.split(s, sep) as a
+> standard-library function; tuples and
+> record method sugar stay refused, by
+> the same rulings; refusal messages
+> teach — an unknown standard member, or
+> a mispairing of the sort family or of
+> text.split, refuses under the same
+> fault name with the nearest real form
+> named, acceptance unchanged; and
+> text.join(parts, sep) and
+> text.parse_int(s) join the text module
+> — parse_int strict, digits only after
+> an optional minus, anything else
+> refused by name before the walk; the
+> engine seals as 2.10.3). It is **ahead of the published `eri-lang` 2.8.2
 > package**. Where Eri 2.9 differs from 2.8.2, this skill teaches
 > 2.9 and names the difference. The differences are: **(1) replay
 > bindings** — a run's genesis now commits to the source, its

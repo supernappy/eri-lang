@@ -56,7 +56,25 @@ fn replace(s, old, repl) {
   if old == "" {
     return s
   }
-  return join(split(s, old), repl)
+  # walks inline rather than calling split(): since WRITABILITY-006
+  # this module DEFINES split, so a call to that name here would
+  # resolve to the module function and seal call receipts the
+  # builtin never sealed — existing chains must not move (see
+  # split's own note). The walk is the same one split performs.
+  let out = ""
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    if i + len(old) <= len(s) and slice(s, i, i + len(old)) == old {
+      out = out + cur + repl
+      cur = ""
+      i = i + len(old)
+    } else {
+      cur = cur + s[i]
+      i = i + 1
+    }
+  }
+  return out + cur
 }
 
 fn repeat(s, n)
@@ -138,8 +156,134 @@ fn trim_right(s) {
   return slice(s, 0, b)
 }
 
+fn split(s, sep)
+  requires len(sep) > 0
+{
+  # WRITABILITY-006 item 7: the separator split as a std/text
+  # function (owner's ruling, 2026-12-28). Literal separator,
+  # never a pattern; empty fields are kept, leading and
+  # trailing ones included — the CSV-shaped answers. The empty
+  # separator is refused by the vow above, by name, before the
+  # walk starts. Hand-walked in the house style (compare count)
+  # rather than delegated: the walk IS the specification.
+  # Deliberately NOT routed through this module's replace /
+  # lines: those keep the builtin they have always called, so
+  # no existing call path — and no sealed chain of any program
+  # importing this module — moves by a single receipt. (The
+  # first candidate draft rode replace/lines on this fn and
+  # grew the FIX-292 trial workflow's chain 19 -> 25 in extra
+  # call receipts; the battery caught it, and the additive
+  # shape is the ruling.)
+  let out = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    if i + len(sep) <= len(s) and slice(s, i, i + len(sep)) == sep {
+      push(out, cur)
+      cur = ""
+      i = i + len(sep)
+    } else {
+      cur = cur + s[i]
+      i = i + 1
+    }
+  }
+  push(out, cur)
+  return out
+}
+
+fn join(parts, sep) {
+  # WRITABILITY-008 lever 2: the module form of the builtin
+  # join, made real — models reached for text.join across the
+  # 005–007 benches (the T19 anagram task, both seats, three
+  # runs) against a card roster that named it nonexistent.
+  # Semantics are the builtin's own: (list, separator), each
+  # element in its plain dress ("" + el is fmt's dress for
+  # every kind, numbers and bools included). Hand-walked, and
+  # deliberately vow-free: this module's title() and its
+  # example blocks call join by this name, and a vow would
+  # seal a receipt on every such call and move the chains of
+  # every program importing this module (the split note's
+  # ruling). No example checks either, for the same reason.
+  let s = "" + sep
+  let out = ""
+  let first = true
+  for el in parts {
+    if first {
+      first = false
+    } else {
+      out = out + s
+    }
+    out = out + ("" + el)
+  }
+  return out
+}
+
+fn _is_int_text(s) {
+  if type_of(s) != "text" {
+    return false
+  }
+  let i = 0
+  if len(s) > 0 and s[0] == "-" {
+    i = 1
+  }
+  if i >= len(s) {
+    return false
+  }
+  while i < len(s) {
+    let o = ord(s[i])
+    if o < 48 or o > 57 {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_int(s)
+  requires _is_int_text(s)
+{
+  # WRITABILITY-008 lever 2: the whole-number read models
+  # reached for as text.to_number (006) and text.parse_int
+  # (007) in the T17 run-length task. Strict shape — an
+  # optional leading '-', then digits only: no whitespace, no
+  # '+', no fraction. Anything else is refused by the vow
+  # above, by name, before the walk starts (the house's
+  # named-refusal shape, as with split's empty separator).
+  let neg = false
+  let i = 0
+  if s[0] == "-" {
+    neg = true
+    i = 1
+  }
+  let n = 0
+  while i < len(s) {
+    n = n * 10 + (ord(s[i]) - 48)
+    i = i + 1
+  }
+  if neg {
+    return 0 - n
+  }
+  return n
+}
+
 fn lines(s) {
-  return split(s, "\n")
+  # the separator walk inline, for the reason replace gives:
+  # split() by that name now resolves to this module's own
+  # function, and lines has always ridden the builtin.
+  let out = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    if s[i] == "\n" {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + s[i]
+    }
+    i = i + 1
+  }
+  push(out, cur)
+  return out
 }
 
 fn words(s) {
@@ -196,7 +340,22 @@ fn slug(s) {
 }
 
 fn title(s) {
-  let parts = split(s, " ")
+  # split on single spaces, fields kept — walked inline for
+  # the reason replace gives (split() resolves to this
+  # module's own function since WRITABILITY-006).
+  let parts = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    if s[i] == " " {
+      push(parts, cur)
+      cur = ""
+    } else {
+      cur = cur + s[i]
+    }
+    i = i + 1
+  }
+  push(parts, cur)
   let out = []
   for w in parts {
     if len(w) == 0 {
@@ -256,3 +415,4 @@ example "text search and shape" {
   check slug("") == ""
   check slug("One 2 Three") == "one-2-three"
 }
+
